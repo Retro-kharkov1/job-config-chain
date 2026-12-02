@@ -10,6 +10,10 @@ set -euo pipefail
 # release workflow does on a clean tag checkout. This is an ADDITIONAL option
 # alongside mvnw/mvnw.cmd, not a replacement for them.
 #
+# Runs through docker compose (project config-template-sync-test, file
+# docker/build/docker-compose.build.yml, service `verify`), never a plain `docker run`
+# (rule containers-only-via-compose-named-by-space).
+#
 # Images used (pinned, not `:latest`, for reproducible builds):
 #   - maven:*-eclipse-temurin-21 — official Maven image, JDK 21. Real build-time requirement
 #     discovered 2026-09-16 while bumping the org.jenkins-ci.plugins:plugin parent POM to
@@ -28,17 +32,11 @@ set -euo pipefail
 # copied out of a container), at the same path other tooling (e.g. Docker-Jenkins e2e
 # testing of this plugin) already expects.
 
-MAVEN_IMAGE="maven:3.9-eclipse-temurin-21"
+cd "$(dirname "${BASH_SOURCE[0]}")"
 
-# Resolve this script's directory as a Windows-style path when running under Git
-# Bash/MSYS (pwd -W), otherwise fall back to the plain POSIX path (Linux/macOS/native
-# WSL) — Docker Desktop's bind-mount resolution needs the Windows-style path when
-# invoked from Git Bash. MSYS_NO_PATHCONV stops MSYS from mangling the container-side
-# "/repo" argument into a bogus Windows path.
-SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && { pwd -W 2>/dev/null || pwd; })"
-export MSYS_NO_PATHCONV=1
+COMPOSE=(docker compose -p config-template-sync-test -f docker/build/docker-compose.build.yml --profile build)
 
-echo "==> Building with Maven (${MAVEN_IMAGE})"
+echo "==> Building with Maven in compose service verify (project config-template-sync-test)"
 # `-Dmaven.clean.failOnError=false`: on repeated builds against this Windows-backed bind
 # mount, maven-clean-plugin's `clean:clean` goal can hit a well-known Windows file-lock
 # issue deleting a native helper lib (e.g. plexus-utils' own JNA-extracted temp .dll under
@@ -48,10 +46,8 @@ echo "==> Building with Maven (${MAVEN_IMAGE})"
 # `false` makes a leftover-file clean warning non-fatal instead of aborting an otherwise
 # healthy build; it does not skip cleaning, it only stops one locked leftover from failing
 # the whole run.
-# Named volume `job-config-chain-m2` persists the local Maven repo across separate
-# `docker-build.sh` invocations (a plain `docker run --rm` has no state of its own between runs) —
-# without it, every invocation re-downloads the full dependency tree from scratch.
-docker run --rm -v "${SCRIPT_DIR}:/repo" -v "job-config-chain-m2:/root/.m2" -w /repo "${MAVEN_IMAGE}" \
-  mvn -Dmaven.clean.failOnError=false clean verify
+# The project's named volume maven_repo keeps the local Maven repo across separate
+# invocations (a one-off run has no state of its own between runs).
+"${COMPOSE[@]}" run --rm verify mvn -B -Dmaven.clean.failOnError=false clean verify
 
 echo "==> Done. Artifact: target/job-config-chain.hpi (dev version 999999-SNAPSHOT)"

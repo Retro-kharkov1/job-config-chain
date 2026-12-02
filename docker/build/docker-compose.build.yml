@@ -1,0 +1,36 @@
+# Build and verify runs of job-config-chain, all in compose project config-template-sync-test
+# (rule containers-only-via-compose-named-by-space). These are one-shot services: start them with
+#   docker compose -p config-template-sync-test -f docker/build/docker-compose.build.yml --profile build run --rm compile
+#   docker compose -p config-template-sync-test -f docker/build/docker-compose.build.yml --profile build run --rm verify
+# compile: compile-only check (main and test sources), no tests run.
+# verify: the full test suite (mvn verify); the .hpi lands in the bind-mounted target/.
+# Maven cache: the project's own named volume maven_repo (config-template-sync-test_maven_repo).
+name: config-template-sync-test
+
+services:
+  compile:
+    image: maven:3.9-eclipse-temurin-21
+    profiles: ["build"]
+    labels:
+      space: config-template-sync
+    working_dir: /repo
+    volumes:
+      - ../..:/repo
+      - maven_repo:/root/.m2
+    command: ["mvn", "-q", "-B", "test-compile"]
+    restart: "no"
+
+  verify:
+    image: maven:3.9-eclipse-temurin-21
+    profiles: ["build"]
+    labels:
+      space: config-template-sync
+    working_dir: /repo
+    volumes:
+      - ../..:/repo
+      - maven_repo:/root/.m2
+    command: ["mvn", "-B", "verify"]
+    restart: "no"
+
+volumes:
+  maven_repo:
