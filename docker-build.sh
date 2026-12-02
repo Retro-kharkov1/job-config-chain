@@ -36,6 +36,10 @@ cd "$(dirname "${BASH_SOURCE[0]}")"
 
 COMPOSE=(docker compose -p config-template-sync-test -f docker/build/docker-compose.build.yml --profile build)
 
+# The project's network and maven_repo volume are external in the compose files: create them if missing,
+# never recreate or remove them (a running sibling service may be attached to the network).
+bash docker/build/ensure-test-resources.sh
+
 echo "==> Building with Maven in compose service verify (project config-template-sync-test)"
 # `-Dmaven.clean.failOnError=false`: on repeated builds against this Windows-backed bind
 # mount, maven-clean-plugin's `clean:clean` goal can hit a well-known Windows file-lock

@@ -5,6 +5,10 @@
 # compile: compile-only check (main and test sources), no tests run.
 # verify: the full test suite (mvn verify); the .hpi lands in the bind-mounted target/.
 # Maven cache: the project's own named volume maven_repo (config-template-sync-test_maven_repo).
+# The default network and maven_repo are external in every compose file of this project (identical
+# blocks): compose never creates, recreates or removes them, so one project's up cannot remove a
+# network another running service is attached to. docker/build/ensure-test-resources.sh creates
+# them when missing; run it before any compose command of this project.
 name: config-template-sync-test
 
 services:
@@ -36,5 +40,12 @@ services:
     memswap_limit: 4g
     restart: "no"
 
+networks:
+  default:
+    external: true
+    name: config-template-sync-test_default
+
 volumes:
   maven_repo:
+    external: true
+    name: config-template-sync-test_maven_repo
