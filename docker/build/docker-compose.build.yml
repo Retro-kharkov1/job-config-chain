@@ -29,7 +29,11 @@ services:
     volumes:
       - ../..:/repo
       - maven_repo:/root/.m2
-    command: ["mvn", "-B", "verify"]
+    # Two surefire forks run test classes in parallel (one fork per class, as before); 4 GiB covers
+    # two JenkinsRule-booting JVMs. The 2 GiB default made the serial run take over 34 minutes.
+    command: ["mvn", "-B", "verify", "-DforkCount=2", "-DreuseForks=false"]
+    mem_limit: 4g
+    memswap_limit: 4g
     restart: "no"
 
 volumes:
