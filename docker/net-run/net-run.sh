@@ -11,7 +11,7 @@ export ORIG_DIR
 overall=0
 for mode in baseline after; do
   echo "######## RUN $mode ########"
-  docker compose -p repos-config-template-sync -f docker-compose.net.yml run --rm net "$mode" 2>&1 | tee "net-run-$mode.log"
+  docker compose -p config-template-sync-test -f docker-compose.net.yml run --rm net "$mode" 2>&1 | tee "net-run-$mode.log"
   rc=${PIPESTATUS[0]}
   echo "######## $mode exit $rc ########"
   if [ "$rc" -ne 0 ]; then overall=1; fi
