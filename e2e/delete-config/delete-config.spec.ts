@@ -92,11 +92,22 @@ test('@current delete and purge a throwaway Config Set from its page', async ({ 
     // Confirm the soft delete by typing the Config Set name.
     await confirmTypedNameDialog(page, PROJECT_KEY);
 
-    // Soft-deleted: restore and purge are offered.
+    // A delete navigates to the list (?deleted=), not to the set page. The live table must no longer list the set;
+    // its deleted row is held in a template and only enters the DOM when the "show deleted" toggle is used.
+    await page.waitForURL(/configChains\/\?deleted=/, { timeout: 60_000 });
+    await expect(page.locator('#commonConfigSetsTableWrap')).toBeVisible();
+    await expect(
+      page.locator(`#commonConfigSetsTableWrap a[href$="/${PROJECT_KEY}/"]`),
+      'deleted set must not be listed as live',
+    ).toHaveCount(0);
+    await page.screenshot({ path: `${EVIDENCE}/03-list-after-delete.png`, fullPage: true });
+
+    // Restore and purge are offered on the set page of a deleted set, so open that page.
+    await page.goto(SET_PATH);
     await expect(page.locator('#restoreConfigSetBtn')).toBeVisible({ timeout: 30_000 });
     const purgeButton = page.locator('#purgeConfigSetBtn');
     await expect(purgeButton, 'purge control must be offered after delete').toBeVisible();
-    await page.screenshot({ path: `${EVIDENCE}/03-deleted-state-restore-and-purge.png`, fullPage: true });
+    await page.screenshot({ path: `${EVIDENCE}/04-deleted-set-restore-and-purge.png`, fullPage: true });
 
     // Purge prompt: BUG-28 check for a literal placeholder.
     await purgeButton.click();
@@ -104,7 +115,7 @@ test('@current delete and purge a throwaway Config Set from its page', async ({ 
     await expect(purgeDialog).toBeVisible();
     const purgeText = (await purgeDialog.textContent()) ?? '';
     expect(purgeText, 'purge prompt must not show a literal {0}').not.toContain('{0}');
-    await page.screenshot({ path: `${EVIDENCE}/04-purge-prompt.png` });
+    await page.screenshot({ path: `${EVIDENCE}/05-purge-prompt.png` });
     await confirmTypedNameDialog(page, PROJECT_KEY);
 
     // Gone: the Config Set page no longer exists.
@@ -112,7 +123,7 @@ test('@current delete and purge a throwaway Config Set from its page', async ({ 
       .poll(async () => (await request.get(`${baseUrl}${SET_PATH}`)).status(), { timeout: 30_000 })
       .toBe(404);
     await page.goto(LIST_PATH);
-    await page.screenshot({ path: `${EVIDENCE}/05-list-after-purge.png`, fullPage: true });
+    await page.screenshot({ path: `${EVIDENCE}/06-list-after-purge.png`, fullPage: true });
 
     expect(pageErrors, pageErrors.join('\n')).toEqual([]);
   } finally {
