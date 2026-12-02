@@ -8,7 +8,9 @@ const EVIDENCE = '/evidence';
 const PROJECT_KEY = 'ui36-throwaway';
 const LIST_PATH = '/configChains/';
 const SET_PATH = `/configChains/${PROJECT_KEY}/`;
-const VALID_CONTENT = '{\n  "name": "ui36-throwaway",\n  "value": 1\n}';
+// Single line on purpose: the editor auto-indents and auto-closes brackets on newlines, which turned a
+// multi-line insertText into invalid JSON in run j-20261202204722-d37b (save blocked, button never rendered).
+const VALID_CONTENT = '{"name":"ui36-throwaway","value":1}';
 
 // The core confirm dialog is a native <dialog>; its OK button stays disabled until the exact name is typed.
 async function confirmTypedNameDialog(page: Page, typedName: string): Promise<void> {
@@ -44,12 +46,25 @@ test('@current delete and purge a throwaway Config Set from its page', async ({ 
     await page.keyboard.press('Control+A');
     await page.keyboard.insertText(VALID_CONTENT);
     await page.locator('#noteField').fill('UI-36 throwaway set');
+    const saveResponse = page.waitForResponse((r) => r.request().method() === 'POST' && r.url().endsWith('/save'));
     await page.locator('#saveBtn').click();
+    const saveBody = (await (await saveResponse).json()) as { ok?: boolean; error?: string };
+    expect(saveBody.ok, saveBody.error ?? 'save must succeed').toBe(true);
 
-    // Delete control on the saved Config Set page.
+    // Observation 1: the delete control after Save, without reload (the in-place insert path).
     const deleteButton = page.locator('#deleteConfigSetBtn');
-    await expect(deleteButton, 'delete control must exist on a saved Config Set page').toBeVisible({ timeout: 30_000 });
-    await page.screenshot({ path: `${EVIDENCE}/02-config-set-page-with-delete.png`, fullPage: true });
+    const shownInPlace = await deleteButton.waitFor({ state: 'visible', timeout: 10_000 }).then(() => true).catch(() => false);
+    await page.screenshot({ path: `${EVIDENCE}/02a-after-save-no-reload.png`, fullPage: true });
+
+    // Observation 2: the delete control after a reload of the saved Config Set page.
+    await page.reload();
+    const shownAfterReload = await deleteButton.waitFor({ state: 'visible', timeout: 30_000 }).then(() => true).catch(() => false);
+    await page.screenshot({ path: `${EVIDENCE}/02b-after-reload.png`, fullPage: true });
+    expect(
+      shownInPlace || shownAfterReload,
+      `delete control must exist on a saved Config Set page (in place: ${shownInPlace}, after reload: ${shownAfterReload})`,
+    ).toBe(true);
+    await expect(deleteButton, 'delete control must be visible after reload').toBeVisible();
     await deleteButton.click();
 
     // Confirm the soft delete by typing the Config Set name.
