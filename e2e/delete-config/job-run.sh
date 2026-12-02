@@ -4,7 +4,5 @@
 # The job wrapper removes the containers this job started at exit; nothing here touches other containers.
 set -euo pipefail
 
-HERE="$(cd "$(dirname "$0")" && pwd)"
-
-bash "${HERE}/stack-up.sh"
-bash "${HERE}/run-e2e.sh"
+bash "C:/Repos/Retro-kharkov1/config-template-sync/e2e/delete-config/stack-up.sh"
+bash "C:/Repos/Retro-kharkov1/config-template-sync/e2e/delete-config/run-e2e.sh"

@@ -23,7 +23,7 @@ COMPOSE=(docker compose -p "${PROJECT}" -f "${SNAP}/docker-compose.yml" -f "${SN
 # Network and maven_repo volume are external in the compose files: create them only when missing. This
 # never recreates or removes them, so this run cannot pull the network out from under a running service
 # of the same project (the verify job of the same project, for example).
-bash "${LIVE}/docker/build/ensure-test-resources.sh"
+bash "C:/Repos/Retro-kharkov1/config-template-sync/docker/build/ensure-test-resources.sh"
 
 echo "==> self-check: rendered project name and container names"
 "${COMPOSE[@]}" config | grep -nE "^name:|container_name:" || true
