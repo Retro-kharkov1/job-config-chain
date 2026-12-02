@@ -18,6 +18,7 @@ import org.jenkinsci.plugins.workflow.cps.CpsFlowDefinition;
 import org.jenkinsci.plugins.workflow.job.WorkflowJob;
 import org.jenkinsci.plugins.workflow.job.WorkflowRun;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.jvnet.hudson.test.JenkinsRule;
 import org.jvnet.hudson.test.junit.jupiter.WithJenkins;
@@ -673,6 +674,31 @@ public class ConfigChainSubstituteStepTest {
         WorkflowRun run = jenkins.assertBuildStatus(Result.SUCCESS, job.scheduleBuild2(0));
         jenkins.assertLogContains("redeployFromRun '999'", run);
         jenkins.assertLogContains("falling back to the currently active/pinned base chain", run);
+    }
+
+    /**
+     * BUG-10 / FR-103 pin: {@code redeployFromRun} whose resolved {@code <job>#<n>} has no binding
+     * warns by name, substitutes from the live active version, and does not abort the build.
+     */
+    @Tag("current")
+    @Test
+    public void redeployFromRunWithNoBinding_warnsByNameFallsBackToLiveAndDoesNotAbort() throws Exception {
+        seedCommon("subprojredeploy", "{\"Feature\":{\"Name\":\"live\"}}");
+
+        WorkflowJob job = jenkins.createProject(WorkflowJob.class, "substitute-redeploy-no-binding");
+        attachJobPropertyDefaultChain(job, "subprojredeploy", "{}", null);
+        job.setDefinition(new CpsFlowDefinition(
+                "node {\n"
+                        + "  writeFile file: 'app.json', text: 'name=#{Feature.Name}#'\n"
+                        + "  configChainSubstitute(file: 'app.json', redeployFromRun: '7')\n"
+                        + "  echo \"RESULT:${readFile('app.json')}\"\n"
+                        + "}", true));
+
+        WorkflowRun run = jenkins.assertBuildStatus(Result.SUCCESS, job.scheduleBuild2(0));
+        jenkins.assertLogContains("[configTemplateSync][WARN] redeployFromRun '7'", run);
+        jenkins.assertLogContains("resolved target 'substitute-redeploy-no-binding#7'", run);
+        jenkins.assertLogContains("falling back to the currently active/pinned base chain", run);
+        jenkins.assertLogContains("RESULT:name=live", run);
     }
 
     @Test
