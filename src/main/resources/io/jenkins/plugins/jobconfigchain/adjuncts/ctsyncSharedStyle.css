@@ -231,3 +231,18 @@
 .app-settings-container__inner:not(.app-settings-container__inner--wide):has(.ctsync-page) {
   max-width: min(100%, 1600px);
 }
+
+/*
+ * BUG-29: core's notification bar (#notification-bar) puts the message in a bare span with no wrapping rule,
+ * so a long save-blocked error (a Gson exception text, a URL) runs past the right edge of the viewport and is
+ * clipped. Let the message wrap inside the viewport; the text itself is unchanged (set via textContent upstream).
+ */
+#notification-bar {
+  max-width: calc(100vw - 2rem);
+  box-sizing: border-box;
+}
+#notification-bar > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
