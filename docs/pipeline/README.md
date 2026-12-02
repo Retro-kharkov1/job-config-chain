@@ -18,5 +18,6 @@ Steps: `configChainValidate`, `configChainSubstitute`, `setupConfigChain`.
 | [File encoding](encoding.md) | UTF-8 with fallback and the `encoding` parameter. |
 | [Snippet Generator and help](snippet-generator.md) | In-Jenkins help and translations. |
 | [Failure messages](failure-messages.md) | Fail-loud paths, drift messages and the build-log prefix. |
+| [Migrating from `buildVersion`](migration-buildversion.md) | The removed `buildVersion` parameter, automatic build pinning and the known limitation for old manual keys. |
 
 Steps work on Pipeline jobs, including multibranch branch jobs.
