@@ -8,9 +8,32 @@ const EVIDENCE = '/evidence';
 const PROJECT_KEY = 'ui36-throwaway';
 const LIST_PATH = '/configChains/';
 const SET_PATH = `/configChains/${PROJECT_KEY}/`;
-// Single line on purpose: the editor auto-indents and auto-closes brackets on newlines, which turned a
-// multi-line insertText into invalid JSON in run j-20261202204722-d37b (save blocked, button never rendered).
+// The value is set through the Monaco model API, not typed: keystrokes into the editor were auto-indented and
+// auto-closed, so the saved body was not the text the spec inserted (runs j-20261202204722-d37b and j-20261202221528-5679).
 const VALID_CONTENT = '{"name":"ui36-throwaway","value":1}';
+
+// Reads the value of the Monaco editor that renders into #monacoEditor.
+async function readEditorValue(page: Page): Promise<string> {
+  return page.evaluate(() => {
+    const editors = (window as any).monaco.editor.getEditors() as Array<{ getContainerDomNode(): HTMLElement; getValue(): string }>;
+    const editor = editors.find((e) => e.getContainerDomNode().id === 'monacoEditor');
+    return editor ? editor.getValue() : '';
+  });
+}
+
+// Sets the editor model value directly; waits until the editor exists, then reads it back.
+async function setEditorValue(page: Page, value: string): Promise<void> {
+  await page.waitForFunction(() =>
+    ((window as any).monaco?.editor.getEditors() ?? []).some(
+      (e: { getContainerDomNode(): HTMLElement }) => e.getContainerDomNode().id === 'monacoEditor',
+    ),
+  );
+  await page.evaluate((text) => {
+    const editors = (window as any).monaco.editor.getEditors() as Array<{ getContainerDomNode(): HTMLElement; getModel(): { setValue(v: string): void } | null }>;
+    const editor = editors.find((e) => e.getContainerDomNode().id === 'monacoEditor');
+    editor?.getModel()?.setValue(text);
+  }, value);
+}
 
 // The core confirm dialog is a native <dialog>; its OK button stays disabled until the exact name is typed.
 async function confirmTypedNameDialog(page: Page, typedName: string): Promise<void> {
@@ -42,9 +65,8 @@ test('@current delete and purge a throwaway Config Set from its page', async ({ 
     await page.locator('#newConfigSetCreate').click();
     await page.waitForURL(new RegExp(`${PROJECT_KEY}`), { timeout: 60_000 });
 
-    await page.locator('#monacoEditor').click();
-    await page.keyboard.press('Control+A');
-    await page.keyboard.insertText(VALID_CONTENT);
+    await setEditorValue(page, VALID_CONTENT);
+    expect(await readEditorValue(page), 'editor value before Save').toBe(VALID_CONTENT);
     await page.locator('#noteField').fill('UI-36 throwaway set');
     const saveResponse = page.waitForResponse((r) => r.request().method() === 'POST' && r.url().endsWith('/save'));
     await page.locator('#saveBtn').click();
