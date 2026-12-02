@@ -1,0 +1,26 @@
+# E2E overlay for the delete-config check, used only with compose project `config-template-sync-test`.
+# Loaded after the repo's docker-compose.yml and docker-compose.override.yml from the build snapshot.
+# - jenkins: uses docker/test-jenkins/Dockerfile.local (no in-image test run) and host ports that do not
+#   collide with the owner stand on 28080.
+# - e2e: Playwright in a Linux container (never a headed browser on the host); the browser is reached
+#   through the compose network at http://jenkins:8080.
+services:
+  jenkins:
+    build:
+      dockerfile: docker/test-jenkins/Dockerfile.local
+    ports: !override
+      - "38080:8080"
+      - "58001:50000"
+  e2e:
+    image: mcr.microsoft.com/playwright:v1.49.0-noble
+    profiles: ["e2e"]
+    working_dir: /e2e
+    ipc: host
+    depends_on:
+      - jenkins
+    environment:
+      - BASE_URL=http://jenkins:8080
+    volumes:
+      - C:/Repos/Retro-kharkov1/config-template-sync/e2e/delete-config:/e2e:ro
+      - C:/Repos/.space-knowledge/spaces/config-template-sync/docs/development/evidence/delete-config-2026-12-02:/evidence
+    command: sh -c "cp -r /e2e /work && cd /work && npm install --no-audit --no-fund && npx playwright test"

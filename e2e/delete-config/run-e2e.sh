@@ -1,0 +1,23 @@
+#!/usr/bin/env bash
+# Runs the delete-config Playwright spec in the `e2e` service of compose project config-template-sync-test,
+# against the Jenkins started by stack-up.sh. Uses the same snapshot and overlay files.
+set -euo pipefail
+
+SNAP="C:/Users/retro/AppData/Local/Temp/claude/c746909b08787762/130f66e8-c5ad-438a-938e-2bef00aab66d/scratchpad/cts-snapshot"
+LIVE="C:/Repos/Retro-kharkov1/config-template-sync"
+PROJECT="config-template-sync-test"
+EVIDENCE="C:/Repos/.space-knowledge/spaces/config-template-sync/docs/development/evidence/delete-config-2026-12-02"
+
+mkdir -p "${EVIDENCE}"
+
+COMPOSE=(docker compose -p "${PROJECT}" -f "${SNAP}/docker-compose.yml" -f "${SNAP}/docker-compose.override.yml" -f "${LIVE}/e2e/delete-config/compose.e2e.yml")
+
+set +e
+"${COMPOSE[@]}" --profile e2e run --rm e2e
+rc=$?
+set -e
+
+echo "==> e2e exit code ${rc}"
+echo "==> project containers after run"
+docker ps -a --filter "label=com.docker.compose.project=${PROJECT}" --format "{{.Names}} {{.Status}}"
+exit "${rc}"
