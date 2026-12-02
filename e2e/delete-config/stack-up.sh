@@ -20,16 +20,21 @@ fi
 
 COMPOSE=(docker compose -p "${PROJECT}" -f "${SNAP}/docker-compose.yml" -f "${SNAP}/docker-compose.override.yml" -f "${LIVE}/e2e/delete-config/compose.e2e.yml")
 
+# Network and maven_repo volume are external in the compose files: create them only when missing. This
+# never recreates or removes them, so this run cannot pull the network out from under a running service
+# of the same project (the verify job of the same project, for example).
+bash "${LIVE}/docker/build/ensure-test-resources.sh"
+
 echo "==> self-check: rendered project name and container names"
 "${COMPOSE[@]}" config | grep -nE "^name:|container_name:" || true
 
 echo "==> build plugin (mvn package -DskipTests, compose builder service)"
-"${COMPOSE[@]}" --profile build run --rm builder
+"${COMPOSE[@]}" --profile build run --rm --no-deps builder
 ls -l "${SNAP}/target/job-config-chain.hpi"
 
-echo "==> build and start jenkins"
+echo "==> build and start jenkins (no dependencies, no network or volume recreate)"
 "${COMPOSE[@]}" build jenkins
-"${COMPOSE[@]}" up -d jenkins
+"${COMPOSE[@]}" up -d --no-deps jenkins
 
 echo "==> project containers"
 docker ps --filter "label=com.docker.compose.project=${PROJECT}" --format "{{.Names}} {{.Status}} {{.Ports}}"
