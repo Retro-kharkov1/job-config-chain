@@ -2,9 +2,10 @@
 
 [Pipeline reference](README.md) · [Parameters](parameters.md) · [Deployment Binding](../concepts/deployment-binding.md)
 
-Earlier versions of this plugin let a Jenkinsfile pass a manual `buildVersion:` string to
-`configChainValidate` and `configChainSubstitute` to pin the config a build shipped with. That parameter is
-removed. Any Jenkinsfile that still passes it no longer matches the step's parameters and must be edited.
+Pre-release development builds of this plugin accepted a manual `buildVersion:` string on
+`configChainValidate` and `configChainSubstitute` to pin the config a build shipped with. The parameter was
+removed on 2026-09-03, before the first release (v0.1.0), so no released version had it. Any Jenkinsfile that
+still passes it no longer matches the step's parameters and must be edited.
 
 ## What changed
 
@@ -36,7 +37,8 @@ configChainSubstitute(file: 'app.json', useBase: true)
 
 ## Known limitation: bindings written under a manual key
 
-Deployment Bindings written by earlier builds under a manual `buildVersion` string are keyed by that string.
-`redeployFromRun` does not accept an arbitrary string, so such a binding may not be reachable from the new
-parameter. Do not rely on replaying a build that was pinned under a manual key until this is confirmed for
-your builds. If you need one, keep the build's own config file as a separate copy.
+This applies only to Deployment Bindings recorded on a development controller by pre-release builds under a
+manual `buildVersion` string. Those bindings are keyed by that literal string, and `redeployFromRun` never
+matches a literal key, so such a build cannot be replayed. No released installation can hold such a binding,
+and bindings written by released versions are keyed by the Run identity and are not affected. If you need the
+config of such a development build, keep the build's own config file as a separate copy.
