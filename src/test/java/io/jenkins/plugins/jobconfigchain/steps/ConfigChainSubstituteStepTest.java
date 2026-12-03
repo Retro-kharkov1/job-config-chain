@@ -1664,4 +1664,366 @@ public class ConfigChainSubstituteStepTest {
         assertFalse(jenkins.getLog(runB).contains("JOB-A-VERSION-PIN-SECRET-MUST-NEVER-LEAK-TO-JOB-B"),
                 "Job B's 'useBase: true' call must never resolve Job A's own pinned-version content");
     }
+
+    // --- Format twins (UI-17): XML and YAML counterparts of the JSON-only tests above. Each twin
+    // asserts the same outcome over format-equivalent input. Where a JSON test's assertion is an
+    // exact orphan-key count, the overlay re-declares an existing key instead of adding a placeholder
+    // key, so the effective configuration keeps the same key count as the JSON "{}" overlay.
+
+    @Tag("current")
+    @Test
+    public void row1_defaultCall_foldsJobsOwnBaseChainAndAppliesOwnOverrideBothInOneCallXml() throws Exception {
+        seedCommon("row1projxml", "<root><Database><Host>db-host-from-base</Host></Database></root>", ContentType.XML);
+
+        WorkflowJob job = jenkins.createProject(WorkflowJob.class, "substitute-row1-own-override-plus-base-xml");
+        attachJobPropertyDefaultChain(job, "row1projxml",
+                "<root><Own><Override>own-override-value</Override></Own></root>", "XML");
+        job.setDefinition(new CpsFlowDefinition(
+                "node {\n"
+                        + "  writeFile file: 'app.json', "
+                        + "text: 'own=#{Own.Override}# host=#{Database.Host}#'\n"
+                        + "  configChainSubstitute(file: 'app.json')\n"
+                        + "  echo \"RESULT:${readFile('app.json')}\"\n"
+                        + "}", true));
+
+        WorkflowRun run = jenkins.assertBuildStatus(Result.SUCCESS, job.scheduleBuild2(0));
+        jenkins.assertLogContains("RESULT:own=own-override-value host=db-host-from-base", run);
+    }
+
+    @Tag("current")
+    @Test
+    public void row1_defaultCall_foldsJobsOwnBaseChainAndAppliesOwnOverrideBothInOneCallYaml() throws Exception {
+        seedCommon("row1projyaml", "Database:\n  Host: db-host-from-base\n", ContentType.YAML);
+
+        WorkflowJob job = jenkins.createProject(WorkflowJob.class, "substitute-row1-own-override-plus-base-yaml");
+        attachJobPropertyDefaultChain(job, "row1projyaml", "Own:\n  Override: own-override-value\n", "YAML");
+        job.setDefinition(new CpsFlowDefinition(
+                "node {\n"
+                        + "  writeFile file: 'app.json', "
+                        + "text: 'own=#{Own.Override}# host=#{Database.Host}#'\n"
+                        + "  configChainSubstitute(file: 'app.json')\n"
+                        + "  echo \"RESULT:${readFile('app.json')}\"\n"
+                        + "}", true));
+
+        WorkflowRun run = jenkins.assertBuildStatus(Result.SUCCESS, job.scheduleBuild2(0));
+        jenkins.assertLogContains("RESULT:own=own-override-value host=db-host-from-base", run);
+    }
+
+    @Tag("current")
+    @Test
+    public void redeployFromRunWithNoBinding_warnsByNameFallsBackToLiveAndDoesNotAbortXml() throws Exception {
+        seedCommon("subprojredeployxml", "<root><Feature><Name>live</Name></Feature></root>", ContentType.XML);
+
+        WorkflowJob job = jenkins.createProject(WorkflowJob.class, "substitute-redeploy-no-binding-xml");
+        attachJobPropertyDefaultChain(job, "subprojredeployxml", "<root><placeholder>x</placeholder></root>", "XML");
+        job.setDefinition(new CpsFlowDefinition(
+                "node {\n"
+                        + "  writeFile file: 'app.json', text: 'name=#{Feature.Name}#'\n"
+                        + "  configChainSubstitute(file: 'app.json', redeployFromRun: '7')\n"
+                        + "  echo \"RESULT:${readFile('app.json')}\"\n"
+                        + "}", true));
+
+        WorkflowRun run = jenkins.assertBuildStatus(Result.SUCCESS, job.scheduleBuild2(0));
+        jenkins.assertLogContains("[configTemplateSync][WARN] redeployFromRun '7'", run);
+        jenkins.assertLogContains("resolved target 'substitute-redeploy-no-binding-xml#7'", run);
+        jenkins.assertLogContains("falling back to the currently active/pinned base chain", run);
+        jenkins.assertLogContains("RESULT:name=live", run);
+    }
+
+    @Tag("current")
+    @Test
+    public void redeployFromRunWithNoBinding_warnsByNameFallsBackToLiveAndDoesNotAbortYaml() throws Exception {
+        seedCommon("subprojredeployyaml", "Feature:\n  Name: live\n", ContentType.YAML);
+
+        WorkflowJob job = jenkins.createProject(WorkflowJob.class, "substitute-redeploy-no-binding-yaml");
+        attachJobPropertyDefaultChain(job, "subprojredeployyaml", "placeholder: x\n", "YAML");
+        job.setDefinition(new CpsFlowDefinition(
+                "node {\n"
+                        + "  writeFile file: 'app.json', text: 'name=#{Feature.Name}#'\n"
+                        + "  configChainSubstitute(file: 'app.json', redeployFromRun: '7')\n"
+                        + "  echo \"RESULT:${readFile('app.json')}\"\n"
+                        + "}", true));
+
+        WorkflowRun run = jenkins.assertBuildStatus(Result.SUCCESS, job.scheduleBuild2(0));
+        jenkins.assertLogContains("[configTemplateSync][WARN] redeployFromRun '7'", run);
+        jenkins.assertLogContains("resolved target 'substitute-redeploy-no-binding-yaml#7'", run);
+        jenkins.assertLogContains("falling back to the currently active/pinned base chain", run);
+        jenkins.assertLogContains("RESULT:name=live", run);
+    }
+
+    @Tag("current")
+    @Test
+    public void frozenBindingReplay_defensiveRecheckOrphanedWarning_showsFrozenReplaySuffixXml() throws Exception {
+        seedCommon("subproj-frozen-replay-xml", "<root><a>v1-value</a><unused>x</unused></root>", ContentType.XML);
+
+        WorkflowJob job = jenkins.createProject(WorkflowJob.class, "substitute-frozen-replay-wording-xml");
+        attachJobPropertyDefaultChain(job, "subproj-frozen-replay-xml", "<root><a>v1-value</a></root>", "XML");
+        job.setDefinition(new CpsFlowDefinition(
+                "node {\n"
+                        + "  writeFile file: 'app.json', text: 'x=#{a}#'\n"
+                        + "  configChainSubstitute(file: 'app.json')\n"
+                        + "  writeFile file: 'app.json', text: 'x=#{a}#'\n"
+                        + "  configChainSubstitute(file: 'app.json')\n"
+                        + "}", true));
+
+        WorkflowRun run = jenkins.assertBuildStatus(Result.SUCCESS, job.scheduleBuild2(0));
+        jenkins.assertLogContains("This run's own prior binding is pinned", run);
+        jenkins.assertLogContains("[configTemplateSync][WARN] Orphaned config keys — "
+                + "Job='substitute-frozen-replay-wording-xml', resolved via this Job's own local config, version 1 "
+                + "(frozen deployment binding replay): the effective configuration has 1 key with no matching "
+                + "token in target file 'app.json': [#{unused}#].", run);
+    }
+
+    @Tag("current")
+    @Test
+    public void frozenBindingReplay_defensiveRecheckOrphanedWarning_showsFrozenReplaySuffixYaml() throws Exception {
+        seedCommon("subproj-frozen-replay-yaml", "a: v1-value\nunused: x\n", ContentType.YAML);
+
+        WorkflowJob job = jenkins.createProject(WorkflowJob.class, "substitute-frozen-replay-wording-yaml");
+        attachJobPropertyDefaultChain(job, "subproj-frozen-replay-yaml", "a: v1-value\n", "YAML");
+        job.setDefinition(new CpsFlowDefinition(
+                "node {\n"
+                        + "  writeFile file: 'app.json', text: 'x=#{a}#'\n"
+                        + "  configChainSubstitute(file: 'app.json')\n"
+                        + "  writeFile file: 'app.json', text: 'x=#{a}#'\n"
+                        + "  configChainSubstitute(file: 'app.json')\n"
+                        + "}", true));
+
+        WorkflowRun run = jenkins.assertBuildStatus(Result.SUCCESS, job.scheduleBuild2(0));
+        jenkins.assertLogContains("This run's own prior binding is pinned", run);
+        jenkins.assertLogContains("[configTemplateSync][WARN] Orphaned config keys — "
+                + "Job='substitute-frozen-replay-wording-yaml', resolved via this Job's own local config, version 1 "
+                + "(frozen deployment binding replay): the effective configuration has 1 key with no matching "
+                + "token in target file 'app.json': [#{unused}#].", run);
+    }
+
+    @Tag("current")
+    @Test
+    public void row4_useBaseTrueNoConfigKey_foldsJobsOwnBaseChainOnly_ignoringItsOwnOverrideContentXml()
+            throws Exception {
+        seedCommon("row4projxml", "<root><a>fromCommon</a></root>", ContentType.XML);
+
+        WorkflowJob job = jenkins.createProject(WorkflowJob.class, "substitute-row4-xml");
+        attachJobProperty(job, "<root><a>jobOverrideMustBeIgnored</a></root>",
+                Collections.singletonList(BaseConfigReference.active("row4projxml")), "XML");
+        job.setDefinition(new CpsFlowDefinition(
+                "node {\n"
+                        + "  writeFile file: 'app.json', text: 'x=#{a}#'\n"
+                        + "  configChainSubstitute(file: 'app.json', useBase: true)\n"
+                        + "  echo \"RESULT:${readFile('app.json')}\"\n"
+                        + "}", true));
+
+        WorkflowRun run = jenkins.assertBuildStatus(Result.SUCCESS, job.scheduleBuild2(0));
+        jenkins.assertLogContains("RESULT:x=fromCommon", run);
+    }
+
+    @Tag("current")
+    @Test
+    public void row4_useBaseTrueNoConfigKey_foldsJobsOwnBaseChainOnly_ignoringItsOwnOverrideContentYaml()
+            throws Exception {
+        seedCommon("row4projyaml", "a: fromCommon\n", ContentType.YAML);
+
+        WorkflowJob job = jenkins.createProject(WorkflowJob.class, "substitute-row4-yaml");
+        attachJobProperty(job, "a: jobOverrideMustBeIgnored\n",
+                Collections.singletonList(BaseConfigReference.active("row4projyaml")), "YAML");
+        job.setDefinition(new CpsFlowDefinition(
+                "node {\n"
+                        + "  writeFile file: 'app.json', text: 'x=#{a}#'\n"
+                        + "  configChainSubstitute(file: 'app.json', useBase: true)\n"
+                        + "  echo \"RESULT:${readFile('app.json')}\"\n"
+                        + "}", true));
+
+        WorkflowRun run = jenkins.assertBuildStatus(Result.SUCCESS, job.scheduleBuild2(0));
+        jenkins.assertLogContains("RESULT:x=fromCommon", run);
+    }
+
+    @Tag("current")
+    @Test
+    public void row5_useBaseTrueWithVersionNoConfigKey_foldsThatJobVersionsOwnRecordedBaseChainOnlyXml()
+            throws Exception {
+        seedCommon("row5projxml", "<root><a>fromCommon</a></root>", ContentType.XML);
+
+        WorkflowJob job = jenkins.createProject(WorkflowJob.class, "substitute-row5-xml");
+        List<BaseConfigReference> chain = Collections.singletonList(BaseConfigReference.active("row5projxml"));
+        JobConfigTemplateProperty property = new JobConfigTemplateProperty();
+        int v1 = property.addVersion("<root><a>jobV1OverrideMustBeIgnored</a></root>", "seed", "test", 1L, chain, "XML");
+        property.addVersion("<root><a>jobV2OverrideMustNeverAppearEither</a></root>", "second", "test", 2L,
+                Collections.emptyList(), "XML");
+        property.activate(v1);
+        job.addProperty(property);
+
+        job.setDefinition(new CpsFlowDefinition(
+                "node {\n"
+                        + "  writeFile file: 'app.json', text: 'x=#{a}#'\n"
+                        + "  configChainSubstitute(file: 'app.json', useBase: true, version: " + v1 + ")\n"
+                        + "  echo \"RESULT:${readFile('app.json')}\"\n"
+                        + "}", true));
+
+        WorkflowRun run = jenkins.assertBuildStatus(Result.SUCCESS, job.scheduleBuild2(0));
+        jenkins.assertLogContains("RESULT:x=fromCommon", run);
+    }
+
+    @Tag("current")
+    @Test
+    public void row5_useBaseTrueWithVersionNoConfigKey_foldsThatJobVersionsOwnRecordedBaseChainOnlyYaml()
+            throws Exception {
+        seedCommon("row5projyaml", "a: fromCommon\n", ContentType.YAML);
+
+        WorkflowJob job = jenkins.createProject(WorkflowJob.class, "substitute-row5-yaml");
+        List<BaseConfigReference> chain = Collections.singletonList(BaseConfigReference.active("row5projyaml"));
+        JobConfigTemplateProperty property = new JobConfigTemplateProperty();
+        int v1 = property.addVersion("a: jobV1OverrideMustBeIgnored\n", "seed", "test", 1L, chain, "YAML");
+        property.addVersion("a: jobV2OverrideMustNeverAppearEither\n", "second", "test", 2L,
+                Collections.emptyList(), "YAML");
+        property.activate(v1);
+        job.addProperty(property);
+
+        job.setDefinition(new CpsFlowDefinition(
+                "node {\n"
+                        + "  writeFile file: 'app.json', text: 'x=#{a}#'\n"
+                        + "  configChainSubstitute(file: 'app.json', useBase: true, version: " + v1 + ")\n"
+                        + "  echo \"RESULT:${readFile('app.json')}\"\n"
+                        + "}", true));
+
+        WorkflowRun run = jenkins.assertBuildStatus(Result.SUCCESS, job.scheduleBuild2(0));
+        jenkins.assertLogContains("RESULT:x=fromCommon", run);
+    }
+
+    @Tag("current")
+    @Test
+    public void isolation_callNeverReachesAnotherJobsOwnLocalConfig_underAnyParameterXml() throws Exception {
+        seedCommon("isolationprojxml", "<root><a>fromCommon</a><secret>shared-baseline</secret></root>", ContentType.XML);
+
+        WorkflowJob jobA = jenkins.createProject(WorkflowJob.class, "isolation-job-a-xml");
+        attachJobProperty(jobA, "<root><secret>JOB-A-OWN-SECRET-MUST-NEVER-LEAK-TO-JOB-B</secret></root>",
+                Collections.singletonList(BaseConfigReference.active("isolationprojxml")), "XML");
+        jobA.setDefinition(new CpsFlowDefinition(
+                "node {\n"
+                        + "  writeFile file: 'app.json', text: 'x=#{secret}#'\n"
+                        + "  configChainSubstitute(file: 'app.json')\n"
+                        + "  echo \"A_RESULT:${readFile('app.json')}\"\n"
+                        + "}", true));
+        WorkflowRun runA = jenkins.assertBuildStatus(Result.SUCCESS, jobA.scheduleBuild2(0));
+        jenkins.assertLogContains("A_RESULT:x=JOB-A-OWN-SECRET-MUST-NEVER-LEAK-TO-JOB-B", runA);
+
+        WorkflowJob jobB = jenkins.createProject(WorkflowJob.class, "isolation-job-b-xml");
+        attachJobProperty(jobB, "<root><secret>job-b-own-value</secret></root>",
+                Collections.singletonList(BaseConfigReference.active("isolationprojxml")), "XML");
+        jobB.setDefinition(new CpsFlowDefinition(
+                "node {\n"
+                        + "  writeFile file: 'app.json', text: 'x=#{secret}#'\n"
+                        + "  configChainSubstitute(file: 'app.json')\n"
+                        + "  echo \"B_RESULT:${readFile('app.json')}\"\n"
+                        + "}", true));
+        WorkflowRun runB = jenkins.assertBuildStatus(Result.SUCCESS, jobB.scheduleBuild2(0));
+
+        jenkins.assertLogContains("B_RESULT:x=job-b-own-value", runB);
+        assertFalse(jenkins.getLog(runB).contains("JOB-A-OWN-SECRET-MUST-NEVER-LEAK-TO-JOB-B"),
+                "Job B's build must never resolve Job A's own local config content");
+    }
+
+    @Tag("current")
+    @Test
+    public void isolation_callNeverReachesAnotherJobsOwnLocalConfig_underAnyParameterYaml() throws Exception {
+        seedCommon("isolationprojyaml", "a: fromCommon\nsecret: shared-baseline\n", ContentType.YAML);
+
+        WorkflowJob jobA = jenkins.createProject(WorkflowJob.class, "isolation-job-a-yaml");
+        attachJobProperty(jobA, "secret: JOB-A-OWN-SECRET-MUST-NEVER-LEAK-TO-JOB-B\n",
+                Collections.singletonList(BaseConfigReference.active("isolationprojyaml")), "YAML");
+        jobA.setDefinition(new CpsFlowDefinition(
+                "node {\n"
+                        + "  writeFile file: 'app.json', text: 'x=#{secret}#'\n"
+                        + "  configChainSubstitute(file: 'app.json')\n"
+                        + "  echo \"A_RESULT:${readFile('app.json')}\"\n"
+                        + "}", true));
+        WorkflowRun runA = jenkins.assertBuildStatus(Result.SUCCESS, jobA.scheduleBuild2(0));
+        jenkins.assertLogContains("A_RESULT:x=JOB-A-OWN-SECRET-MUST-NEVER-LEAK-TO-JOB-B", runA);
+
+        WorkflowJob jobB = jenkins.createProject(WorkflowJob.class, "isolation-job-b-yaml");
+        attachJobProperty(jobB, "secret: job-b-own-value\n",
+                Collections.singletonList(BaseConfigReference.active("isolationprojyaml")), "YAML");
+        jobB.setDefinition(new CpsFlowDefinition(
+                "node {\n"
+                        + "  writeFile file: 'app.json', text: 'x=#{secret}#'\n"
+                        + "  configChainSubstitute(file: 'app.json')\n"
+                        + "  echo \"B_RESULT:${readFile('app.json')}\"\n"
+                        + "}", true));
+        WorkflowRun runB = jenkins.assertBuildStatus(Result.SUCCESS, jobB.scheduleBuild2(0));
+
+        jenkins.assertLogContains("B_RESULT:x=job-b-own-value", runB);
+        assertFalse(jenkins.getLog(runB).contains("JOB-A-OWN-SECRET-MUST-NEVER-LEAK-TO-JOB-B"),
+                "Job B's build must never resolve Job A's own local config content");
+    }
+
+    @Tag("current")
+    @Test
+    public void isolation_callNeverReachesAnotherJobsOwnLocalConfig_underVersionAndUseBaseParametersXml()
+            throws Exception {
+        seedCommon("isolationproj2xml", "<root><a>fromCommon</a></root>", ContentType.XML);
+
+        WorkflowJob jobA = jenkins.createProject(WorkflowJob.class, "isolation-job-a-version-usebase-xml");
+        List<BaseConfigReference> chain = Collections.singletonList(BaseConfigReference.active("isolationproj2xml"));
+        JobConfigTemplateProperty propertyA = new JobConfigTemplateProperty();
+        int aV1 = propertyA.addVersion("<root><secret>JOB-A-VERSION-PIN-SECRET-MUST-NEVER-LEAK-TO-JOB-B</secret></root>",
+                "seed", "test", 1L, chain, "XML");
+        propertyA.activate(aV1);
+        jobA.addProperty(propertyA);
+        jobA.setDefinition(new CpsFlowDefinition(
+                "node {\n"
+                        + "  writeFile file: 'app.json', text: 'x=#{secret}#'\n"
+                        + "  configChainSubstitute(file: 'app.json', version: " + aV1 + ")\n"
+                        + "  echo \"A_RESULT:${readFile('app.json')}\"\n"
+                        + "}", true));
+        WorkflowRun runA = jenkins.assertBuildStatus(Result.SUCCESS, jobA.scheduleBuild2(0));
+        jenkins.assertLogContains("A_RESULT:x=JOB-A-VERSION-PIN-SECRET-MUST-NEVER-LEAK-TO-JOB-B", runA);
+
+        WorkflowJob jobB = jenkins.createProject(WorkflowJob.class, "isolation-job-b-version-usebase-xml");
+        attachJobProperty(jobB, "<root><secret>job-b-own-value-should-never-be-affected</secret></root>", chain, "XML");
+        jobB.setDefinition(new CpsFlowDefinition(
+                "node {\n"
+                        + "  writeFile file: 'app.json', text: 'x=#{a}#'\n"
+                        + "  configChainSubstitute(file: 'app.json', useBase: true)\n"
+                        + "  echo \"B_RESULT:${readFile('app.json')}\"\n"
+                        + "}", true));
+        WorkflowRun runB = jenkins.assertBuildStatus(Result.SUCCESS, jobB.scheduleBuild2(0));
+        jenkins.assertLogContains("B_RESULT:x=fromCommon", runB);
+        assertFalse(jenkins.getLog(runB).contains("JOB-A-VERSION-PIN-SECRET-MUST-NEVER-LEAK-TO-JOB-B"),
+                "Job B's 'useBase: true' call must never resolve Job A's own pinned-version content");
+    }
+
+    @Tag("current")
+    @Test
+    public void isolation_callNeverReachesAnotherJobsOwnLocalConfig_underVersionAndUseBaseParametersYaml()
+            throws Exception {
+        seedCommon("isolationproj2yaml", "a: fromCommon\n", ContentType.YAML);
+
+        WorkflowJob jobA = jenkins.createProject(WorkflowJob.class, "isolation-job-a-version-usebase-yaml");
+        List<BaseConfigReference> chain = Collections.singletonList(BaseConfigReference.active("isolationproj2yaml"));
+        JobConfigTemplateProperty propertyA = new JobConfigTemplateProperty();
+        int aV1 = propertyA.addVersion("secret: JOB-A-VERSION-PIN-SECRET-MUST-NEVER-LEAK-TO-JOB-B\n",
+                "seed", "test", 1L, chain, "YAML");
+        propertyA.activate(aV1);
+        jobA.addProperty(propertyA);
+        jobA.setDefinition(new CpsFlowDefinition(
+                "node {\n"
+                        + "  writeFile file: 'app.json', text: 'x=#{secret}#'\n"
+                        + "  configChainSubstitute(file: 'app.json', version: " + aV1 + ")\n"
+                        + "  echo \"A_RESULT:${readFile('app.json')}\"\n"
+                        + "}", true));
+        WorkflowRun runA = jenkins.assertBuildStatus(Result.SUCCESS, jobA.scheduleBuild2(0));
+        jenkins.assertLogContains("A_RESULT:x=JOB-A-VERSION-PIN-SECRET-MUST-NEVER-LEAK-TO-JOB-B", runA);
+
+        WorkflowJob jobB = jenkins.createProject(WorkflowJob.class, "isolation-job-b-version-usebase-yaml");
+        attachJobProperty(jobB, "secret: job-b-own-value-should-never-be-affected\n", chain, "YAML");
+        jobB.setDefinition(new CpsFlowDefinition(
+                "node {\n"
+                        + "  writeFile file: 'app.json', text: 'x=#{a}#'\n"
+                        + "  configChainSubstitute(file: 'app.json', useBase: true)\n"
+                        + "  echo \"B_RESULT:${readFile('app.json')}\"\n"
+                        + "}", true));
+        WorkflowRun runB = jenkins.assertBuildStatus(Result.SUCCESS, jobB.scheduleBuild2(0));
+        jenkins.assertLogContains("B_RESULT:x=fromCommon", runB);
+        assertFalse(jenkins.getLog(runB).contains("JOB-A-VERSION-PIN-SECRET-MUST-NEVER-LEAK-TO-JOB-B"),
+                "Job B's 'useBase: true' call must never resolve Job A's own pinned-version content");
+    }
 }

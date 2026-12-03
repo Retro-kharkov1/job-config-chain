@@ -10,6 +10,7 @@ import hudson.model.Result;
 import org.jenkinsci.plugins.workflow.cps.CpsFlowDefinition;
 import org.jenkinsci.plugins.workflow.job.WorkflowJob;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.jvnet.hudson.test.JenkinsRule;
 import org.jvnet.hudson.test.junit.jupiter.WithJenkins;
@@ -705,6 +706,136 @@ public class ConfigChainValidateStepTest {
         jenkins.assertLogContains("[configTemplateSync] Missing config keys — target file 'app.json' "
                 + "(Job='validate-uf23-usebase-configkey-wording', resolved via global Config Set "
                 + "'uf23usebaseproj', active version) references 1 token with no matching key in the "
+                + "effective configuration: [#{doesNotExist}#]. Check for a typo in the token's dotted path, or add "
+                + "this key to the resolved source (this Job's own Config Chain, or the global COMMON "
+                + "Config Set referenced via useBase/configKey).", run);
+    }
+
+    // --- UF-23 format twins: the same exact-wording assertions over XML and YAML Config Sets. The
+    // orphan twins re-declare key 'a' in the overlay instead of adding a placeholder key, so the
+    // effective configuration keeps exactly the two keys the JSON test's "{}" overlay leaves.
+
+    @Tag("current")
+    @Test
+    public void uf23_missingKeyFailureMessage_matchesExactImplementedWordingXml() throws Exception {
+        WorkflowJob job = jenkins.createProject(WorkflowJob.class, "validate-uf23-missing-exact-wording-xml");
+        seedCommonAndJobDefaultChain(job, "uf23missingprojxml", "<root><a>1</a></root>",
+                "<root><placeholder>x</placeholder></root>", ContentType.XML);
+        job.setDefinition(new CpsFlowDefinition(
+                "node {\n"
+                        + "  writeFile file: 'app.json', text: 'x=#{a}# y=#{doesNotExist}#'\n"
+                        + "  configChainValidate(file: 'app.json')\n"
+                        + "}", true));
+
+        var run = jenkins.assertBuildStatus(Result.FAILURE, job.scheduleBuild2(0));
+        jenkins.assertLogContains("[configTemplateSync] Missing config keys — target file 'app.json' "
+                + "(Job='validate-uf23-missing-exact-wording-xml', resolved via this Job's own local config, active "
+                + "version) references 1 token with no matching key in the "
+                + "effective configuration: [#{doesNotExist}#]. Check for a typo in the token's dotted path, or add "
+                + "this key to the resolved source (this Job's own Config Chain, or the global COMMON "
+                + "Config Set referenced via useBase/configKey).", run);
+    }
+
+    @Tag("current")
+    @Test
+    public void uf23_missingKeyFailureMessage_matchesExactImplementedWordingYaml() throws Exception {
+        WorkflowJob job = jenkins.createProject(WorkflowJob.class, "validate-uf23-missing-exact-wording-yaml");
+        seedCommonAndJobDefaultChain(job, "uf23missingprojyaml", "a: 1\n", "placeholder: x\n", ContentType.YAML);
+        job.setDefinition(new CpsFlowDefinition(
+                "node {\n"
+                        + "  writeFile file: 'app.json', text: 'x=#{a}# y=#{doesNotExist}#'\n"
+                        + "  configChainValidate(file: 'app.json')\n"
+                        + "}", true));
+
+        var run = jenkins.assertBuildStatus(Result.FAILURE, job.scheduleBuild2(0));
+        jenkins.assertLogContains("[configTemplateSync] Missing config keys — target file 'app.json' "
+                + "(Job='validate-uf23-missing-exact-wording-yaml', resolved via this Job's own local config, active "
+                + "version) references 1 token with no matching key in the "
+                + "effective configuration: [#{doesNotExist}#]. Check for a typo in the token's dotted path, or add "
+                + "this key to the resolved source (this Job's own Config Chain, or the global COMMON "
+                + "Config Set referenced via useBase/configKey).", run);
+    }
+
+    @Tag("current")
+    @Test
+    public void uf23_orphanedKeyWarning_matchesExactImplementedWordingXml() throws Exception {
+        WorkflowJob job = jenkins.createProject(WorkflowJob.class, "validate-uf23-orphan-exact-wording-xml");
+        seedCommonAndJobDefaultChain(job, "uf23orphanprojxml", "<root><a>1</a><unused>2</unused></root>",
+                "<root><a>1</a></root>", ContentType.XML);
+        job.setDefinition(new CpsFlowDefinition(
+                "node {\n"
+                        + "  writeFile file: 'app.json', text: 'x=#{a}#'\n"
+                        + "  configChainValidate(file: 'app.json')\n"
+                        + "}", true));
+
+        var run = jenkins.assertBuildStatus(Result.SUCCESS, job.scheduleBuild2(0));
+        jenkins.assertLogContains("[configTemplateSync][WARN] Orphaned config keys — "
+                + "Job='validate-uf23-orphan-exact-wording-xml', resolved via this Job's own local config, active "
+                + "version: the effective configuration has 1 key with no "
+                + "matching token in target file 'app.json': [#{unused}#]. This is not a failure, but likely means "
+                + "either the key is genuinely unused or the token was removed from the file without removing "
+                + "the key.", run);
+    }
+
+    @Tag("current")
+    @Test
+    public void uf23_orphanedKeyWarning_matchesExactImplementedWordingYaml() throws Exception {
+        WorkflowJob job = jenkins.createProject(WorkflowJob.class, "validate-uf23-orphan-exact-wording-yaml");
+        seedCommonAndJobDefaultChain(job, "uf23orphanprojyaml", "a: 1\nunused: 2\n", "a: 1\n", ContentType.YAML);
+        job.setDefinition(new CpsFlowDefinition(
+                "node {\n"
+                        + "  writeFile file: 'app.json', text: 'x=#{a}#'\n"
+                        + "  configChainValidate(file: 'app.json')\n"
+                        + "}", true));
+
+        var run = jenkins.assertBuildStatus(Result.SUCCESS, job.scheduleBuild2(0));
+        jenkins.assertLogContains("[configTemplateSync][WARN] Orphaned config keys — "
+                + "Job='validate-uf23-orphan-exact-wording-yaml', resolved via this Job's own local config, active "
+                + "version: the effective configuration has 1 key with no "
+                + "matching token in target file 'app.json': [#{unused}#]. This is not a failure, but likely means "
+                + "either the key is genuinely unused or the token was removed from the file without removing "
+                + "the key.", run);
+    }
+
+    @Tag("current")
+    @Test
+    public void uf23_missingKeyFailureMessage_useBaseWithConfigKey_showsGlobalConfigSetResolutionModeXml()
+            throws Exception {
+        seedCommon("uf23usebaseprojxml", "<root><a>1</a></root>", ContentType.XML);
+
+        WorkflowJob job = jenkins.createProject(WorkflowJob.class, "validate-uf23-usebase-configkey-wording-xml");
+        job.setDefinition(new CpsFlowDefinition(
+                "node {\n"
+                        + "  writeFile file: 'app.json', text: 'x=#{a}# y=#{doesNotExist}#'\n"
+                        + "  configChainValidate(file: 'app.json', useBase: true, configKey: 'uf23usebaseprojxml')\n"
+                        + "}", true));
+
+        var run = jenkins.assertBuildStatus(Result.FAILURE, job.scheduleBuild2(0));
+        jenkins.assertLogContains("[configTemplateSync] Missing config keys — target file 'app.json' "
+                + "(Job='validate-uf23-usebase-configkey-wording-xml', resolved via global Config Set "
+                + "'uf23usebaseprojxml', active version) references 1 token with no matching key in the "
+                + "effective configuration: [#{doesNotExist}#]. Check for a typo in the token's dotted path, or add "
+                + "this key to the resolved source (this Job's own Config Chain, or the global COMMON "
+                + "Config Set referenced via useBase/configKey).", run);
+    }
+
+    @Tag("current")
+    @Test
+    public void uf23_missingKeyFailureMessage_useBaseWithConfigKey_showsGlobalConfigSetResolutionModeYaml()
+            throws Exception {
+        seedCommon("uf23usebaseprojyaml", "a: 1\n", ContentType.YAML);
+
+        WorkflowJob job = jenkins.createProject(WorkflowJob.class, "validate-uf23-usebase-configkey-wording-yaml");
+        job.setDefinition(new CpsFlowDefinition(
+                "node {\n"
+                        + "  writeFile file: 'app.json', text: 'x=#{a}# y=#{doesNotExist}#'\n"
+                        + "  configChainValidate(file: 'app.json', useBase: true, configKey: 'uf23usebaseprojyaml')\n"
+                        + "}", true));
+
+        var run = jenkins.assertBuildStatus(Result.FAILURE, job.scheduleBuild2(0));
+        jenkins.assertLogContains("[configTemplateSync] Missing config keys — target file 'app.json' "
+                + "(Job='validate-uf23-usebase-configkey-wording-yaml', resolved via global Config Set "
+                + "'uf23usebaseprojyaml', active version) references 1 token with no matching key in the "
                 + "effective configuration: [#{doesNotExist}#]. Check for a typo in the token's dotted path, or add "
                 + "this key to the resolved source (this Job's own Config Chain, or the global COMMON "
                 + "Config Set referenced via useBase/configKey).", run);
