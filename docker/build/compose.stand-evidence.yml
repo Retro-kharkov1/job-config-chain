@@ -1,11 +1,14 @@
 # Stand-evidence overlay for the MVP declaration (rule product-compose-current-and-run,
 # workflows/delivery-phases.md; method docker-patterns.md -> Start check before a declaration).
-# Used only with compose project config-template-sync-test, on top of the snapshot's docker-compose.yml
+# Used only with compose project config-template-sync-test, on top of docker-compose.yml
 # (docker/build/stand-evidence.sh). The base file is the owner stand's compose and is not changed here.
 # - image: a sha-tagged name, so the build line names exactly the image the throwaway start runs.
 # - build labels: the revision label the stand-evidence preflight checks (must equal the dev tip sha).
-# - volume name: run-unique and prefixed with the test project, so the throwaway never mounts the owner
-#   stand's jenkins_home (config-template-sync_jenkins_home) nor another run's volume.
+# - ports: reset, so the throwaway publishes nothing and cannot clash with the owner stand.
+# - healthcheck: the Jenkins login page answers HTTP 200 or 403 from inside the container; the script
+#   reads readiness through compose (up --wait, ps --format json), never through docker exec.
+# - volume: the base file's jenkins_home, which compose names config-template-sync-test_jenkins_home in
+#   the test project; it never mounts the owner stand's config-template-sync_jenkins_home.
 # All values come from environment variables set by the script; nothing here is a secret.
 services:
   jenkins:
@@ -19,6 +22,10 @@ services:
         space: config-template-sync
     labels:
       space: config-template-sync
-volumes:
-  jenkins_home:
-    name: ${STAND_EVIDENCE_VOLUME}
+    ports: !reset []
+    healthcheck:
+      test: ["CMD-SHELL", "curl -s -o /dev/null -w '%{http_code}' http://localhost:8080/login | grep -qE '^(200|403)$'"]
+      interval: 10s
+      timeout: 10s
+      retries: 90
+      start_period: 60s
