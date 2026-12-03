@@ -29,8 +29,8 @@ services:
       - BASE_URL=http://jenkins:8080
     volumes:
       - C:/Repos/Retro-kharkov1/config-template-sync/e2e/delete-config:/e2e:ro
-      - C:/Repos/.space-knowledge/spaces/config-template-sync/docs/development/evidence/delete-config-2026-12-02:/evidence
-    command: sh -c "cp -r /e2e /work && cd /work && npm install --no-audit --no-fund && npx playwright test"
+      - ${E2E_EVIDENCE_DIR:-C:/Repos/.space-knowledge/spaces/config-template-sync/docs/development/evidence/delete-config-2026-12-02}:/evidence
+    command: sh -c "cp -r /e2e /work && cd /work && npm install --no-audit --no-fund && npx playwright test ${E2E_SPEC:-}"
 
 networks:
   default:

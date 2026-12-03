@@ -116,13 +116,20 @@ test('@current delete and purge a throwaway Config Set from its page', async ({ 
     const purgeText = (await purgeDialog.textContent()) ?? '';
     expect(purgeText, 'purge prompt must not show a literal {0}').not.toContain('{0}');
     await page.screenshot({ path: `${EVIDENCE}/05-purge-prompt.png` });
+    // The purge redirects to ?purged= only after the server answered ok, so this URL proves the submit succeeded.
     await confirmTypedNameDialog(page, PROJECT_KEY);
+    await page.waitForURL(/configChains\/\?purged=/, { timeout: 60_000 });
 
-    // Gone: the Config Set page no longer exists.
-    await expect
-      .poll(async () => (await request.get(`${baseUrl}${SET_PATH}`)).status(), { timeout: 30_000 })
-      .toBe(404);
+    // Gone: the key has no Config Set any more. The set URL of an absent key renders the create-state editor
+    // with HTTP 200 (ConfigTemplatesRootAction.getDynamic returns the common page for any key), so the check is
+    // the page state, not the status: no delete, restore or purge control, no version history, and no live row.
+    await page.goto(SET_PATH);
+    await expect(page.locator('#restoreConfigSetBtn'), 'no restore control after purge').toHaveCount(0);
+    await expect(page.locator('#purgeConfigSetBtn'), 'no purge control after purge').toHaveCount(0);
+    await expect(page.locator('#deleteConfigSetBtn'), 'no delete control on a create-state page').toHaveCount(0);
+    await expect(page.locator('#versionHistoryTbody [id^="historyRow-"]'), 'no version history after purge').toHaveCount(0);
     await page.goto(LIST_PATH);
+    await expect(page.locator(`#commonConfigSetsTableWrap a[href$="/${PROJECT_KEY}/"]`), 'no live row after purge').toHaveCount(0);
     await page.screenshot({ path: `${EVIDENCE}/06-list-after-purge.png`, fullPage: true });
 
     expect(pageErrors, pageErrors.join('\n')).toEqual([]);
