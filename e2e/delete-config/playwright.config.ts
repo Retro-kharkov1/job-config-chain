@@ -4,7 +4,9 @@ import { defineConfig } from '@playwright/test';
 export default defineConfig({
   testDir: '.',
   testMatch: '*.spec.ts',
-  timeout: 300_000,
+  // A bad selector must fail inside one test's budget, not hold the whole job for the old 5-minute default.
+  timeout: 60_000,
+  expect: { timeout: 10_000 },
   retries: 0,
   workers: 1,
   outputDir: '/evidence/test-results',
