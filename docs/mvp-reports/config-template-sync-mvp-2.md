@@ -4,7 +4,7 @@
 |---|---|
 | product | config-template-sync |
 | mvp | MVP 2 |
-| status | written, not yet merged |
+| status | draft |
 | merge_sha | <TBD> |
 | merge_date | <TBD> |
 | delivered | 7 |
