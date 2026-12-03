@@ -14,6 +14,7 @@ mkdir -p "${EVIDENCE}"
 
 COMPOSE=(docker compose -p "${PROJECT}" -f "${SNAP}/docker-compose.yml" -f "${SNAP}/docker-compose.override.yml" -f "${LIVE}/e2e/delete-config/compose.e2e.yml")
 
+echo "$(date -u +%H:%M:%SZ) ==> e2e: playwright start (E2E_SPEC='${E2E_SPEC:-}', evidence ${EVIDENCE})"
 set +e
 "${COMPOSE[@]}" --profile e2e run --rm e2e
 rc=$?
