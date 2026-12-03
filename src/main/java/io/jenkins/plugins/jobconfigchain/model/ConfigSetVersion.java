@@ -2,6 +2,7 @@ package io.jenkins.plugins.jobconfigchain.model;
 
 import java.io.Serializable;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Collections;
 import java.util.List;
 import java.util.Objects;
@@ -13,17 +14,27 @@ import java.util.Objects;
  * Instances are never mutated after construction — "rollback" only ever repoints
  * {@link ConfigSet}'s active version number, it never edits an existing version's fields.
  */
-public class ConfigSetVersion implements Serializable {
+public class ConfigSetVersion implements Serializable, SchemaVersioned {
 
     private static final long serialVersionUID = 1L;
+
+    private static final List<SchemaMigrator<ConfigSetVersion>> MIGRATORS =
+            List.of(ConfigSetVersion::migrateZeroToOne);
 
     private final int versionNumber;
     private final String contentJson;
     private final String note;
     private final String author;
     private final long timestampEpochMillis;
-    private final List<BaseConfigReference> baseChain;
+    /** Not final only so the 0-to-1 migrator can backfill an absent element in place; see {@link #migrateZeroToOne}. */
+    private List<BaseConfigReference> baseChain;
     private final boolean explicitlyStandalone;
+
+    /** No initializer: an element absent on disk must read as 0; only the constructor assigns the current version. */
+    private int schemaVersion;
+
+    /** Set from {@link #readResolve()} when the stored version is refused; never persisted. */
+    private transient Integer unloadableFoundVersion;
 
     /** Pre-existing 5-arg constructor — unchanged call sites keep compiling; defaults baseChain to empty. */
     public ConfigSetVersion(int versionNumber, String contentJson, String note, String author,
@@ -53,6 +64,7 @@ public class ConfigSetVersion implements Serializable {
         this.baseChain = Collections.unmodifiableList(
                 new ArrayList<>(Objects.requireNonNull(baseChain, "baseChain")));
         this.explicitlyStandalone = explicitlyStandalone;
+        this.schemaVersion = SchemaVersioning.CURRENT_SCHEMA_VERSION;
     }
 
     public int getVersionNumber() {
@@ -94,23 +106,43 @@ public class ConfigSetVersion implements Serializable {
         return explicitlyStandalone;
     }
 
-    /**
-     * XStream2/Jenkins persistence idiom for evolving a persisted class: XML written before this
-     * field existed simply has no {@code <baseChain>} element, so {@code baseChain} lands {@code null}
-     * after reflection-based deserialization (XStream bypasses the constructor entirely). Rebuild via
-     * the real constructor so every other reader can treat {@link #getBaseChain()} as always non-null
-     * without a null-check anywhere else in the codebase. A version this feature's own code
-     * creates always has an empty (never null) list, so "null after deserialization" unambiguously
-     * means "pre-dates this feature" here, never a legitimate empty-on-purpose case that got lost.
-     * {@code explicitlyStandalone} is passed through (rather than hardcoded {@code false}) as
-     * defensive precision, even though any document old enough to have {@code baseChain == null}
-     * necessarily predates the standalone flag too.
-     */
+    /** XStream2/Jenkins persistence idiom: only the shared helper runs here (migrate in memory or mark, never throw). */
     private Object readResolve() {
-        if (baseChain == null) {
-            return new ConfigSetVersion(versionNumber, contentJson, note, author, timestampEpochMillis,
-                    Collections.emptyList(), explicitlyStandalone);
+        return SchemaVersioning.migrate(this, MIGRATORS);
+    }
+
+    /**
+     * 0 to 1: XML written before {@code baseChain} existed has no {@code <baseChain>} element, so the
+     * field lands {@code null} (XStream bypasses the constructor). Backfilled in place with an empty
+     * list so every other reader can treat {@link #getBaseChain()} as always non-null. A version this
+     * feature's own code creates always has an empty (never null) list, so "null after deserialization"
+     * unambiguously means "pre-dates this feature". {@code explicitlyStandalone} is untouched, as before.
+     */
+    private static ConfigSetVersion migrateZeroToOne(ConfigSetVersion old) {
+        if (old.baseChain == null) {
+            old.baseChain = Collections.emptyList();
         }
-        return this;
+        old.schemaVersion = 1;
+        return old;
+    }
+
+    @Override
+    public int getSchemaVersion() {
+        return schemaVersion;
+    }
+
+    @Override
+    public void markUnloadable(int foundVersion) {
+        unloadableFoundVersion = foundVersion;
+    }
+
+    @Override
+    public Integer getUnloadableFoundVersion() {
+        return unloadableFoundVersion;
+    }
+
+    @Override
+    public Collection<? extends SchemaVersioned> nestedVersioned() {
+        return baseChain == null ? Collections.<SchemaVersioned>emptyList() : baseChain;
     }
 }

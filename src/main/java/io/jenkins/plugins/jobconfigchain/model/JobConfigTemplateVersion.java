@@ -2,6 +2,7 @@ package io.jenkins.plugins.jobconfigchain.model;
 
 import java.io.Serializable;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Collections;
 import java.util.List;
 import java.util.Objects;
@@ -22,16 +23,26 @@ import java.util.Objects;
  * {@link #baseChain} on a job version unambiguously means "no bases," full stop. This is a real
  * simplification of the job-scoped model, not an omission.</p>
  */
-public class JobConfigTemplateVersion implements Serializable {
+public class JobConfigTemplateVersion implements Serializable, SchemaVersioned {
 
     private static final long serialVersionUID = 1L;
+
+    private static final List<SchemaMigrator<JobConfigTemplateVersion>> MIGRATORS =
+            List.of(JobConfigTemplateVersion::migrateZeroToOne);
 
     private final int versionNumber;
     private final String contentJson;
     private final String note;
     private final String author;
     private final long timestampEpochMillis;
-    private final List<BaseConfigReference> baseChain;
+    /** Not final only so the 0-to-1 migrator can backfill an absent element in place. */
+    private List<BaseConfigReference> baseChain;
+
+    /** No initializer: an element absent on disk must read as 0; only the constructor assigns the current version. */
+    private int schemaVersion;
+
+    /** Set from {@link #readResolve()} when the stored version is refused; never persisted. */
+    private transient Integer unloadableFoundVersion;
 
     public JobConfigTemplateVersion(int versionNumber, String contentJson, String note, String author,
                                      long timestampEpochMillis, List<BaseConfigReference> baseChain) {
@@ -46,6 +57,7 @@ public class JobConfigTemplateVersion implements Serializable {
         this.timestampEpochMillis = timestampEpochMillis;
         this.baseChain = Collections.unmodifiableList(
                 new ArrayList<>(Objects.requireNonNull(baseChain, "baseChain")));
+        this.schemaVersion = SchemaVersioning.CURRENT_SCHEMA_VERSION;
     }
 
     public int getVersionNumber() {
@@ -79,20 +91,41 @@ public class JobConfigTemplateVersion implements Serializable {
         return baseChain;
     }
 
-    /**
-     * XStream2/Jenkins persistence idiom for evolving a persisted class — mirrors
-     * {@link ConfigSetVersion#readResolve()} exactly: XML written before {@code baseChain} existed
-     * on this type has no {@code <baseChain>} element, so it lands {@code null} after
-     * reflection-based deserialization (XStream bypasses the constructor entirely). Rebuild via the
-     * real constructor so {@link #getBaseChain()} can always be treated as non-null. A version this
-     * feature's own code creates always has an empty (never null) list, so "null after
-     * deserialization" unambiguously means "pre-dates this field."
-     */
+    /** XStream2/Jenkins persistence idiom: only the shared helper runs here (migrate in memory or mark, never throw). */
     private Object readResolve() {
-        if (baseChain == null) {
-            return new JobConfigTemplateVersion(versionNumber, contentJson, note, author,
-                    timestampEpochMillis, Collections.emptyList());
+        return SchemaVersioning.migrate(this, MIGRATORS);
+    }
+
+    /**
+     * 0 to 1 — mirrors {@link ConfigSetVersion}'s step: XML written before {@code baseChain} existed on
+     * this type has no {@code <baseChain>} element, so it lands {@code null} (XStream bypasses the
+     * constructor); backfilled in place with an empty list so {@link #getBaseChain()} is never null.
+     */
+    private static JobConfigTemplateVersion migrateZeroToOne(JobConfigTemplateVersion old) {
+        if (old.baseChain == null) {
+            old.baseChain = Collections.emptyList();
         }
-        return this;
+        old.schemaVersion = 1;
+        return old;
+    }
+
+    @Override
+    public int getSchemaVersion() {
+        return schemaVersion;
+    }
+
+    @Override
+    public void markUnloadable(int foundVersion) {
+        unloadableFoundVersion = foundVersion;
+    }
+
+    @Override
+    public Integer getUnloadableFoundVersion() {
+        return unloadableFoundVersion;
+    }
+
+    @Override
+    public Collection<? extends SchemaVersioned> nestedVersioned() {
+        return baseChain == null ? Collections.<SchemaVersioned>emptyList() : baseChain;
     }
 }
