@@ -1,89 +1,133 @@
-# config-template-sync: MVP 1 report
+# config-template-sync MVP 1 report
 
-Product: job-config-chain, the Jenkins plugin behind config-template-sync.
-Scope of this report: what MVP 1 delivers, the evidence behind it, what was fixed at the close of the MVP, what is still open, and what moves to MVP 2.
-Status: draft. All 62 items of MVP 1 are done and every test run is green; the merge to the main branch and the updated stand are recorded at the merge step.
-
-Items marked "(check open)" are built; their test or live check of the stated point is not yet recorded as passed. They are listed under Known limits.
-
-## What MVP 1 delivers
-
-### Configuration sets and versions
-- Common and environment configuration sets, each versioned. Saving creates a version; one version is active.
-- Activating a version (check open: the switch without a page reload is covered by a test; the activate binding on the page and the Save-and-Activate difference are not).
-- Version history, and compare between two versions (check open: click-to-compare and diff mode with the real content).
-- Deleting a global configuration set keeps its history. A deleted set can be restored whole, or purged permanently, which frees its name for reuse. Covered by unit and integration tests. The live confirmation run of the delete, restore and purge flow is open (see Known limits).
-- Common and environment pages share one layout: an accordion for the sections, scrollable tables, and an empty-state message where there is no data (check open: visual layout).
-
-### Editing and validation
-- The editor validates JSON, YAML and XML content before save. An invalid document is refused with a message that names the project key, environment, file and count, with a fix hint (check open: the message content is not yet pinned by a test).
-- Save and activate show a notification in the standard Jenkins notification bar.
-- Generate Template produces paste-ready token JSON from the active version, for the set or for the merged result.
-- Monaco editors follow the Jenkins light and dark themes (check open).
-
-### Merged result and base chain
-- The merged result recomputes from the editor content.
-- A base chain lists the sets a job or environment inherits from. Row reordering is built and tested in a JavaScript engine. The mouse drag gesture on a row's grip was fixed at the close of the MVP; its browser re-check is part of the final browser run (see Test evidence).
-- Content types are JSON, YAML and XML, with format-aware merging. XML parsing is hardened against external entity attacks.
-
-### Secrets and substitution
-- Secrets are bound per configuration set. A secrets manifest lists the registered mappings.
-- Substitution in pipeline steps gives byte-identical output on a rebuild from an earlier run.
-
-### Pipeline and job integration
-- A job property holds the job's configuration chain. Its form saves and reloads correctly.
-- A setup step configures the chain for a pipeline. Version and base resolution controls are built and tested.
-- A build pins the configuration it shipped with. Rebuilding or redeploying from an earlier run replays that configuration, not the current one. The manual version parameter is replaced by an automatic binding key, on by default.
-- The Config Templates entry appears in Manage Jenkins and in the job sidebar.
-
-### Localisation and help
-- The interface is translated into the bundled locales. Bundle parity is checked by test.
-- Help pages are served from plugin files, with a help file for every supported locale, checked by test.
-
-### User documentation
-- The user guide maps every process to screenshots.
-- A guide for deleting, restoring and purging a configuration set is in docs/user-guide/delete-restore-purge.md.
-
-## Fixed at the close of MVP 1
-
-- An XML base with no environment patch keeps its folded base in the effective configuration.
-- Table scrolling on the common and environment pages, and a phantom overflow that appeared with it.
-- Row toggle fill.
-- Editor title row.
-- Grip drag arming on the base chain.
-- Cross-links and translations on the common page.
-- Delete, restore and purge of a configuration set.
-
-## Test evidence
-
-Unit suite, close-window run on the development branch (2026-12-02):
-
-| Measure | Result |
+| Field | Value |
 |---|---|
-| Test classes | 50 |
-| Classes green | 50 |
-| Tests | 1025 |
-| Failures | 0 |
-| Errors | 0 |
+| product | config-template-sync |
+| mvp | MVP 1 |
+| status | draft |
+| merge_sha | pending |
+| merge_date | pending |
+| delivered | 62 |
+| deferred | 0 |
 
-The job action test class was run again after the base chain drag fix: first half 25 of 25 green; second half: 25 of 25 green, 0 failures.
+## Delivered
 
-Browser run on 2026-12-03 (live Jenkins pages):
-
-| Result | Count | Note |
+| Title | Commit sha | Repository and branch |
 |---|---|---|
-| Passed | 22 | |
-| Failed | 0 | Base chain drag check failed in an earlier run of the day, caused by the test's viewport setting. The test was corrected; the drag fix passes in the final run. |
-| Skipped | 1 | A check for environment pages, which the product no longer has. |
+| Close-window fixes and verification across the configuration pages, base chain, secrets manifest and deploy steps: page layout and scrolling, empty-state messages, base chain drag and scroll cap, compare, merged result refresh, validation messages, translations and help links | c4493a7 | config-template-sync, dev |
+| Navigation to the environment configuration pages and the project overview | f737f79 | config-template-sync, dev |
+| Job-level Config Templates association with a sidebar link, and form persistence on the job property | 546e76c | config-template-sync, dev |
+| Automatic run identity binding for configuration pinning, on by default, replacing the manual version parameter | f57cb95 | config-template-sync, dev |
+| Plugin menu icon renders correctly | 4bd310e | config-template-sync, dev |
+| Purge confirmation shows the configuration set name | 33744b5 | config-template-sync, dev |
+| Save-blocked notice is no longer clipped at the edge | d891a34 | config-template-sync, dev |
+| Generate Template button on the configuration pages | 88c3d57 | config-template-sync, dev |
+| Interface follows the Jenkins language selection | e56758c | config-template-sync, dev |
+| Plugin entry moved from the top-right corner to the Manage Jenkins page | 67a7145 | config-template-sync, dev |
+| Multi-base configuration chains with per-version pinning | cd440ce | config-template-sync, dev |
+| Multi-format configuration content (JSON, XML, YAML), set per configuration set and inherited down the chain | 496103f | config-template-sync, dev |
+| Accordion sections and scrollable tables on configuration set pages | 1f266bb | config-template-sync, dev |
+| Pipeline version and base resolution controls, and the setup step | 29af99d | config-template-sync, dev |
+| XML and YAML parity in the core step tests | 2539104 | config-template-sync, dev |
+| Drag-and-drop reordering of base chain rows | a67dc10 | config-template-sync, dev |
+| User guide for all processes, with screenshots of positive and negative cases | 9de054a | config-template-sync, dev |
+| Editor block title and Generate Template button on one row | 1d2d139 | config-template-sync, dev |
+| Monaco editors follow the Jenkins light and dark themes | 5560c53 | config-template-sync, dev |
+| Delete, restore and permanent purge of a global configuration set | 9c8ef49 | config-template-sync, dev |
+| Help pages served from plugin files, with a help file for each supported locale | 73586b5 | config-template-sync, dev |
+| XML parsing hardened against external entity attacks | f8396f5 | config-template-sync, dev |
+| Local test stand started under the product's own project name | c393440 | config-template-sync, dev |
 
-Final browser run 2026-12-03: 22 passed, 0 failed, 1 skipped (environment pages removed); the grip drag check passes.
+## Owner section (Russian)
 
-## Known limits
+stand: up pending
 
-- The visual and live checks marked "(check open)" above are not yet recorded as passed. The final browser run is the record for the checks it covers.
-- The live confirmation run of the delete, restore and purge flow is open.
+Стенд: http://localhost:28080 — Jenkins с установленным плагином. Вход не нужен: экрана входа на стенде нет.
+Тестовые логины не заведены; пароли не используются, хранилище паролей не применяется.
 
-## What moves to MVP 2
+### Наборы конфигурации и версии
 
-- Schema-version framework code. MVP 1 records the decisions on how a configuration record written by a newer plugin version is handled, and the lazy, load-without-write rule for older records. The framework code that enforces the downgrade handling is MVP 2 work.
-- Known defect, carried to MVP 2: the common page shows the shared Editor block a second time.
+- **What appeared:** общие и окружные наборы конфигурации с версиями. Каждое сохранение создаёт новую версию, активна всегда одна версия. История версий показывается в таблице с прокруткой, а пустые таблицы пишут, что данных пока нет.
+- **Where to look:** http://localhost:28080/manage/configTemplates/ — список наборов; откройте общий набор.
+- **Test accounts:** нет, вход не нужен; хранилище паролей: не применяется.
+- **How to check:** 1. Откройте общий набор и сохраните изменение. 2. Проверьте историю версий: появилась новая строка. 3. Убедитесь, что помечена активной ровно одна версия. 4. Откройте набор без версий и проверьте сообщение в таблице версий.
+- **Expected result:** каждое сохранение добавляет строку в историю; активна ровно одна версия; сообщение о пустой таблице видно там, где данных нет. Ошибка: сохранение не создаёт версию или активны две версии.
+
+### Сравнение, активация и откат версий
+
+- **What appeared:** сравнение двух версий нажатием на строку версии (без галочек) и активация выбранной версии. Откат — это активация более ранней версии: она снова становится действующей. Кнопка режима редактирования видна только при двух и более версиях.
+- **Where to look:** общий набор → история версий и блок редактора с режимом сравнения.
+- **Test accounts:** нет, вход не нужен; хранилище паролей: не применяется.
+- **How to check:** 1. Откройте набор с двумя версиями. 2. Нажмите строку одной версии, затем другой, чтобы сравнить их. 3. Активируйте более раннюю версию. 4. Сохраните изменение и активируйте новую версию.
+- **Expected result:** сравнение показывает разницу между выбранными версиями; после активации действующей становится выбранная версия. Ошибка: сравнение работает через галочки, активна не та версия или кнопка режима редактирования видна при одной версии.
+
+### Цепочка конфигурации задания: базовая цепочка и переопределение
+
+- **What appeared:** на странице задания «Config Templates» можно задать базовую цепочку (наборы, от которых наследует задание) и переопределение. Строки цепочки переставляются перетаскиванием за значок захвата; объединённый результат пересчитывается при изменении текста в редакторе.
+- **Where to look:** страница задания → пункт «Config Templates» в боковом меню задания.
+- **Test accounts:** нет, вход не нужен; хранилище паролей: не применяется.
+- **How to check:** 1. Откройте задание и пункт «Config Templates». 2. Перетащите строку базовой цепочки за значок захвата. 3. Измените текст переопределения и посмотрите объединённый результат. 4. Сохраните и перезагрузите страницу.
+- **Expected result:** новый порядок строк сохраняется после перезагрузки; объединённый результат совпадает с текстом редактора; таблица цепочки прокручивается и не растёт без границ. Ошибка: строка не перетаскивается или после перезагрузки изменения пропадают.
+
+### Манифест секретов
+
+- **What appeared:** в наборе конфигурации есть список связей секретов: путь и учётные данные Jenkins. Строку можно добавить и удалить, не перезагружая страницу.
+- **Where to look:** общий набор → блок «Манифест секретов».
+- **Test accounts:** нет, вход не нужен; хранилище паролей: не применяется.
+- **How to check:** 1. Добавьте связь: укажите путь и выберите учётные данные. 2. Проверьте, что строка появилась без перезагрузки. 3. Удалите строку. 4. Проверьте, что список обновился.
+- **Expected result:** строка появляется и исчезает сразу; поля пути и учётных данных стоят в одной строке, кнопка добавления ниже. Ошибка: строка не удаляется или список обновляется только после перезагрузки.
+
+### Шаги конвейера: генерация, проверка и подстановка
+
+- **What appeared:** генерация готового JSON с токенами из активной версии (для набора или для объединённого результата), в том числе из несохранённого черновика. Проверка JSON, YAML и XML перед сохранением: при ошибке называется ключ проекта, окружение, файл, число ошибок и подсказка по исправлению. Подстановка при повторном запуске из прошлого прогона даёт тот же результат, побайтово.
+- **Where to look:** кнопка «Generate Template» в блоке редактора; сообщение о проверке появляется при сохранении.
+- **Test accounts:** нет, вход не нужен; хранилище паролей: не применяется.
+- **How to check:** 1. Нажмите «Generate Template» и получите JSON. 2. Введите неверный JSON и сохраните. 3. Прочитайте сообщение об ошибке. 4. Исправьте текст и сохраните снова.
+- **Expected result:** с неверным текстом сохранение отклоняется, а сообщение называет проект, окружение, файл, число ошибок и даёт подсказку. Кнопка «Generate Template» доступна и без сохранения. Ошибка: неверный текст сохраняется без проверки или кнопка неактивна.
+
+### Повторная выкатка: воспроизведение конфигурации прошлого прогона
+
+- **What appeared:** при повторной выкатке или повторном запуске из прошлого прогона задания используется конфигурация, с которой этот прогон был выпущен, а не текущая. Ручной параметр версии заменён автоматическим ключом привязки, он включён по умолчанию.
+- **Where to look:** прогон задания в Jenkins, из которого запускается повторная выкатка.
+- **Test accounts:** нет, вход не нужен; хранилище паролей: не применяется.
+- **How to check:** 1. Запомните, какая версия набора была активна при прошлом прогоне. 2. Измените активную версию набора. 3. Повторно выкатите прошлый прогон. 4. Проверьте, какая конфигурация использована.
+- **Expected result:** используется конфигурация прошлого прогона, а не текущая. Ошибка: используется текущая активная версия.
+
+### Удаление, восстановление и окончательное удаление
+
+- **What appeared:** глобальный набор конфигурации удаляется с сохранением истории. Удалённый набор можно восстановить целиком или удалить окончательно; после окончательного удаления его имя свободно для нового набора.
+- **Where to look:** http://localhost:28080/manage/configTemplates/ — список наборов; действия удаления, восстановления и окончательного удаления. Пошаговое руководство: docs/user-guide/delete-restore-purge.md.
+- **Test accounts:** нет, вход не нужен; хранилище паролей: не применяется.
+- **How to check:** 1. Удалите набор, которым можно пожертвовать. 2. Восстановите его и проверьте историю версий. 3. Удалите снова и выполните окончательное удаление. 4. Создайте новый набор с тем же именем.
+- **Expected result:** история сохраняется при удалении; восстановленный набор содержит все версии; в подтверждении окончательного удаления стоит имя набора, а не «{0}»; уведомления о сохранении не обрезаются справа. Ошибка: после удаления пропадает история, имя не освобождается или в подтверждении показано «{0}».
+
+## What moved and why
+
+| Title | Moved to | Reason | Sha or date that allowed the move |
+|---|---|---|---|
+| The common configuration page shows the shared editor block a second time | the first phase of the next MVP (MVP 2) | found in the close window, not a blocker | 2026-12-03 |
+
+## Close-window results
+
+- Unit suite on the development branch, run 2026-12-02: 50 test classes, all green; 1025 tests, 0 failures, 0 errors.
+- The job action test class, run again after the base chain drag fix: first half 25 of 25 green; second half 25 of 25 green, 0 failures.
+- Browser run on the live pages, 2026-12-03 (final run): 22 passed, 0 failed, 1 skipped. The skipped check covered environment pages, which the product no longer has. The base chain grip drag check passes in the final run. One earlier run of the day failed that check because of the test's viewport setting; the test was corrected.
+- Fixed at the close of MVP 1: an XML base with no environment patch keeps its folded base in the effective configuration; table scrolling on the common page, and the phantom overflow that came with it; row toggle fill; editor title row; grip drag arming on the base chain; cross-links and translations on the common page; delete, restore and purge of a configuration set.
+- Not yet recorded as passed: six visual and live checks, and the live confirmation run of delete, restore and purge. Both are listed under Findings for the owner's choice.
+- Schema-version framework code is MVP 2 work. MVP 1 records the decisions on how a configuration record written by a newer plugin version is handled, and the lazy, load-without-write rule for older records; the code that enforces the downgrade handling is not part of MVP 1.
+
+## Findings for the owner's choice
+
+| No. | Finding, in product words | Evidence | Status | Owner's choice |
+|---|---|---|---|---|
+| F1 | Six checks are not yet recorded as passed: activation on the page and the difference between Save and Activate; click-to-compare and diff mode with real content; the common page layout; the text of the validation message; the Monaco theme following Jenkins light and dark modes. | Browser run 2026-12-03 (22 passed, 0 failed, 1 skipped): these six checks are not among the recorded passes. | awaiting owner choice | |
+| F2 | The live confirmation run of delete, restore and purge of a configuration set has not been performed. | Unit suite 2026-12-02 (1025 tests, 0 failures) covers the flow; no live run is recorded. | awaiting owner choice | |
+
+## Counts
+
+| Measure | Value |
+|---|---|
+| items by state (open, in progress, review, done, closed) | done 62; open 0; in progress 0; review 0; closed 0 |
+| deferred | 0 |
+| moved, per reason | 1 (found in the close window, not a blocker) |
+| run, review and verification findings, per kind | 2 open rows: checks not yet recorded as passed 1; live run not performed 1 |
