@@ -4,6 +4,7 @@ import hudson.Extension;
 import hudson.model.ManagementLink;
 import io.jenkins.plugins.jobconfigchain.model.ConfigSet;
 import io.jenkins.plugins.jobconfigchain.persistence.ConfigSetRepository;
+import io.jenkins.plugins.jobconfigchain.persistence.UnloadableEntry;
 import jenkins.model.Jenkins;
 import org.kohsuke.stapler.bind.JavaScriptMethod;
 import net.sf.json.JSONObject;
@@ -147,6 +148,11 @@ public class ConfigTemplatesRootAction extends ManagementLink implements Stapler
 
     public List<io.jenkins.plugins.jobconfigchain.model.ConfigSet> getCommonConfigSets() {
         return repository.listAllCommon();
+    }
+
+    /** Stored sets this build refuses to load (too-new or invalid schemaVersion), shown as their own row state. */
+    public List<UnloadableEntry> getUnloadableEntries() {
+        return repository.listUnloadableCommon();
     }
 
     /**
