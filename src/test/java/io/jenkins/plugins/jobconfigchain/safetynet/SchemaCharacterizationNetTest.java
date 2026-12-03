@@ -89,6 +89,18 @@ public class SchemaCharacterizationNetTest {
         Files.writeString(xmlFile.toPath(), stripped, StandardCharsets.UTF_8);
     }
 
+    /**
+     * Turns a stored file into what a release older than the schema version wrote: no {@code <schemaVersion>}
+     * on the record or on any nested version. Without this the stripped file still says version 1 and the
+     * 0-to-1 migrator rightly does not run (AC-9).
+     */
+    private static void asVersionZero(File xmlFile) throws IOException {
+        String xml = Files.readString(xmlFile.toPath(), StandardCharsets.UTF_8);
+        String stripped = xml.replaceAll("\\s*<schemaVersion>[^<]*</schemaVersion>", "");
+        assertNotEquals(xml, stripped, "the fixture must really lack <schemaVersion>");
+        Files.writeString(xmlFile.toPath(), stripped, StandardCharsets.UTF_8);
+    }
+
     // ---- Process 2: base editing and versioning ----
 
     @Test
@@ -161,6 +173,7 @@ public class SchemaCharacterizationNetTest {
     public void editing_aRecordSavedWithoutContentTypeLoadsAsJsonWithItsHistory() throws Exception {
         seedBase("net-legacy-ct", "{\"A\":1}");
         removeElements(storedSet("net-legacy-ct"), "contentType");
+        asVersionZero(storedSet("net-legacy-ct"));
 
         ConfigSet loaded = new ConfigSetRepository().findCommon("net-legacy-ct");
 
@@ -173,6 +186,7 @@ public class SchemaCharacterizationNetTest {
     public void editing_aVersionSavedWithoutBaseChainLoadsWithAnEmptyListAndCanBeSavedAgain() throws Exception {
         seedBase("net-legacy-bc", "{\"A\":1}");
         removeElements(storedSet("net-legacy-bc"), "baseChain");
+        asVersionZero(storedSet("net-legacy-bc"));
 
         ConfigSet loaded = new ConfigSetRepository().findCommon("net-legacy-bc");
 
@@ -198,6 +212,7 @@ public class SchemaCharacterizationNetTest {
         seedBase("net-res-a", "{\"Db\":{\"Host\":\"h1\"}}");
         removeElements(storedSet("net-res-a"), "contentType");
         removeElements(storedSet("net-res-a"), "baseChain");
+        asVersionZero(storedSet("net-res-a"));
         WorkflowJob job = newPipelineJob(j, "net-res-job");
         attachOverride(job, "{\"Own\":\"o1\"}", chainOf(BaseConfigReference.active("net-res-a")), null);
 
@@ -235,6 +250,7 @@ public class SchemaCharacterizationNetTest {
         WorkflowJob job = newPipelineJob(j, "net-ovr-legacy");
         attachOverride(job, "{\"Own\":\"own-v1\"}", chainOf(), null);
         removeElements(job.getConfigFile().getFile(), "baseChain");
+        asVersionZero(job.getConfigFile().getFile());
 
         j.jenkins.reload();
 
