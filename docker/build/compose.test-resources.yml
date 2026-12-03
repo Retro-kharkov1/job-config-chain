@@ -1,0 +1,40 @@
+# Creates the two project-level resources of compose project config-template-sync-test when they are missing:
+# the default network (profile net, service test-net) and the maven_repo volume (profile vol, service test-vol).
+# Only docker/build/ensure-test-resources.sh runs this file, and only for a resource its inspect found missing,
+# always as `up --no-start <service>` followed by `rm -f <service>` (container only). Neither service is ever started.
+# Every other compose file of this project keeps the network and the volume as external: true.
+name: config-template-sync-test
+
+services:
+  test-net:
+    image: alpine:3.20
+    pull_policy: missing
+    profiles: ["net"]
+    labels:
+      space: config-template-sync
+    command: ["true"]
+    networks:
+      - default
+
+  test-vol:
+    image: alpine:3.20
+    pull_policy: missing
+    profiles: ["vol"]
+    labels:
+      space: config-template-sync
+    command: ["true"]
+    network_mode: none
+    volumes:
+      - maven_repo:/mnt/maven_repo
+
+networks:
+  default:
+    name: config-template-sync-test_default
+    labels:
+      space: config-template-sync
+
+volumes:
+  maven_repo:
+    name: config-template-sync-test_maven_repo
+    labels:
+      space: config-template-sync

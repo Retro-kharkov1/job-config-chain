@@ -2,6 +2,7 @@ package io.jenkins.plugins.jobconfigchain.persistence;
 
 import io.jenkins.plugins.jobconfigchain.model.ConfigDeploymentBinding;
 import io.jenkins.plugins.jobconfigchain.model.ResolvedBaseVersion;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -70,5 +71,22 @@ public class ConfigDeploymentBindingRepositoryTest {
         ConfigDeploymentBinding binding = repository.find("proj#1.2.3");
         assertNotNull(binding);
         assertEquals(chain, binding.getResolvedBaseChain());
+    }
+
+    /**
+     * BUG-10 pin (decision C, schema-migration-decisions-ui-28-ui-29.md): a binding stored under a
+     * manual literal key such as {@code 1.2.3} (written only by pre-release development builds) is
+     * never returned for the {@code <job>#<n>} identity that {@code redeployFromRun} resolves to.
+     * A later fallback to the literal key would make this test fail on purpose.
+     */
+    @Tag("current")
+    @Test
+    public void literalKeyBindingIsNotReturnedForJobRunIdentity() throws Exception {
+        ConfigDeploymentBindingRepository repository = new ConfigDeploymentBindingRepository(temporaryFolder);
+        repository.save("1.2.3", Collections.singletonList(new ResolvedBaseVersion("proj", 1)), 1, 1000L);
+
+        // The literal key must really be stored, so the null below is a lookup miss and not a missing write.
+        assertNotNull(repository.find("1.2.3"));
+        assertNull(repository.find("proj#4"));
     }
 }

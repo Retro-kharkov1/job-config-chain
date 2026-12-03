@@ -307,6 +307,31 @@ function clearBaseChainDropTarget() {
   }
 }
 
+// Grip arming. Native drag-and-drop fires dragstart at the draggable row, never at the grip under
+// the pointer, so dragstart cannot tell a grip press from a press elsewhere on the row. The grip's
+// mousedown arms this flag instead; dragstart allows the drag only while it is armed. A mouseup
+// (a press that never became a drag) or dragend disarms it again.
+var baseChainGripArmed = false;
+
+function isBaseChainDragAllowed() {
+  return baseChainGripArmed === true;
+}
+
+function armBaseChainGrip() {
+  baseChainGripArmed = true;
+  // Guarded: the Nashorn test harness has no document.addEventListener, and a real browser always has one.
+  if (typeof document !== 'undefined' && document.addEventListener) {
+    document.addEventListener('mouseup', disarmBaseChainGrip);
+  }
+}
+
+function disarmBaseChainGrip() {
+  baseChainGripArmed = false;
+  if (typeof document !== 'undefined' && document.removeEventListener) {
+    document.removeEventListener('mouseup', disarmBaseChainGrip);
+  }
+}
+
 function toggleBaseChainRowExpanded(index) {
   baseChainRowExpanded[index] = !baseChainRowExpanded[index];
   renderBaseChainRows();
@@ -388,16 +413,13 @@ function buildEmptyStateRow(colspan, message) {
   return tr;
 }
 
-// Phantom-scroll reconciliation (owner report, 2026-09-11): every .ctsync-scroll-table wrap
-// measures scrollHeight exactly 2px above clientHeight even for a single/near-empty row —
-// a Chromium measurement artifact, not real overflow. Force overflow-y:hidden whenever the
-// "overflow" is below a small tolerance so the phantom 2px never paints a scrollbar; genuine
-// overflow is many tens/hundreds of px once rows exist, so a 4px tolerance carries no risk of
-// masking it. Shared verbatim across every host file that owns a .ctsync-scroll-table wrapper.
+// Phantom-scroll reconciliation is retired (BUG-16, BUG-17, BUG-18, 2026-12-03). It used to write an
+// inline overflow-y:hidden whenever the measured overflow was 4px or less, taken once at render time;
+// rows added after that measurement were clipped with no scrollbar. The .ctsync-scroll-table class
+// (ctsyncSharedStyle.css) owns overflow-y:auto and the 50vh cap, so the wrap scrolls by its own rules.
+// The function stays as a no-op so existing call sites remain valid; it never writes a style.
 function reconcilePhantomScroll(wrapEl) {
-  if (!wrapEl) { return; }
-  var realOverflow = wrapEl.scrollHeight - wrapEl.clientHeight;
-  wrapEl.style.overflowY = (realOverflow > 4) ? 'auto' : 'hidden';
+  return wrapEl;
 }
 
 function refreshTableFilters() {
@@ -471,11 +493,11 @@ function buildBaseChainRowElement(row, index) {
       + '</svg>';
   handleTd.appendChild(handle);
   tr.appendChild(handleTd);
+  handle.addEventListener('mousedown', armBaseChainGrip);
 
   tr.addEventListener('dragstart', (function (idx) {
     return function (e) {
-      var fromHandle = e.target && e.target.closest && e.target.closest('.ctsync-basechain-drag-handle');
-      if (!fromHandle) { e.preventDefault(); return; }
+      if (!isBaseChainDragAllowed()) { e.preventDefault(); return; }
       baseChainDragSourceIndex = idx;
       e.dataTransfer.setData('text/plain', String(idx));
       e.dataTransfer.effectAllowed = 'move';
@@ -507,6 +529,7 @@ function buildBaseChainRowElement(row, index) {
   })(index));
 
   tr.addEventListener('dragend', function () {
+    disarmBaseChainGrip();
     baseChainDragSourceIndex = null;
     clearBaseChainDropTarget();
     var rows = document.querySelectorAll('.ctsync-basechain-row--dragging');

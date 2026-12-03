@@ -28,6 +28,9 @@
 # Now matches the Jenkins controller image in stage 2 (jdk21) exactly, by coincidence.
 ########################################################################
 FROM maven:3.9-eclipse-temurin-21 AS plugin-builder
+# Extra Maven arguments. Empty by default, so the owner stand build runs `mvn -B clean verify` exactly as before.
+# The declaration build gate (docker/build/compose.stand-evidence.yml) passes -DskipTests: a build gate, not a test run.
+ARG MAVEN_ARGS=""
 WORKDIR /build
 COPY pom.xml ./
 COPY src ./src
@@ -36,7 +39,7 @@ COPY src ./src
 # since normal COPY/RUN layers don't persist across builds the way a named volume would on a
 # long-lived host. This mount persists across builds (keyed by the target path) even though the
 # container itself is thrown away — dependencies are fetched once, not on every rebuild.
-RUN --mount=type=cache,target=/root/.m2 mvn -B clean verify
+RUN --mount=type=cache,target=/root/.m2 mvn -B clean verify ${MAVEN_ARGS}
 
 ########################################################################
 # Stage 2: Jenkins controller with base plugins + this plugin's .hpi baked in at

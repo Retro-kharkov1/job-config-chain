@@ -1,6 +1,9 @@
 package io.jenkins.plugins.jobconfigchain.steps;
 
 import hudson.AbortException;
+import hudson.util.StreamTaskListener;
+import io.jenkins.plugins.jobconfigchain.merge.tree.TreeFormats;
+import io.jenkins.plugins.jobconfigchain.merge.tree.TreeNode;
 import io.jenkins.plugins.jobconfigchain.merge.tree.TreePaths;
 import io.jenkins.plugins.jobconfigchain.model.BaseConfigReference;
 import io.jenkins.plugins.jobconfigchain.model.ConfigSet;
@@ -8,10 +11,13 @@ import io.jenkins.plugins.jobconfigchain.model.ConfigSetRole;
 import io.jenkins.plugins.jobconfigchain.model.ContentType;
 import io.jenkins.plugins.jobconfigchain.model.ConfigSetVersion;
 import io.jenkins.plugins.jobconfigchain.persistence.ConfigSetRepository;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
+import java.io.ByteArrayOutputStream;
 import java.io.File;
+import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
@@ -24,6 +30,54 @@ public class StepSupportTest {
 
     @TempDir
     File temporaryFolder;
+
+    // ---- BUG-13: the missing-keys failure names the job, the file, the resolved config key, the
+    // token count and the fix hint (the message as StepSupport.validateOrThrow builds it) ----
+
+    private static final String JOB_NAME = "bug13-job";
+    private static final String TARGET_FILE = "app.json";
+    private static final String CONFIG_KEY = "bug13-common";
+    private static final String EFFECTIVE_JSON = "{\"a\":1}";
+    private static final String TARGET_WITH_ONE_MISSING_KEY = "x=#{a}# y=#{doesNotExist}#";
+
+    private final ByteArrayOutputStream logBytes = new ByteArrayOutputStream();
+    private final StreamTaskListener listener = new StreamTaskListener(logBytes, StandardCharsets.UTF_8);
+
+    private AbortException missingKeyFailure() {
+        TreeNode effective = TreeFormats.forType(ContentType.JSON).parse(EFFECTIVE_JSON);
+        String resolutionMode = StepSupport.describeResolutionMode(true, CONFIG_KEY, null);
+        return assertThrows(AbortException.class, () -> StepSupport.validateOrThrow(
+                effective, TARGET_WITH_ONE_MISSING_KEY, listener, JOB_NAME, TARGET_FILE, resolutionMode));
+    }
+
+    @Test
+    @Tag("current")
+    public void validateOrThrow_missingKey_messageNamesTheJobAndTheResolvedConfigKey() {
+        String message = missingKeyFailure().getMessage();
+
+        assertTrue(message.contains("Job='" + JOB_NAME + "'"), "the job must be named: " + message);
+        assertTrue(message.contains("global Config Set '" + CONFIG_KEY + "', active version"),
+                "the config key (projectKey) and the resolution source must be named: " + message);
+    }
+
+    @Test
+    @Tag("current")
+    public void validateOrThrow_missingKey_messageNamesTheFileTheTokenAndTheCount() {
+        String message = missingKeyFailure().getMessage();
+
+        assertTrue(message.contains("target file '" + TARGET_FILE + "'"), "the file must be named: " + message);
+        assertTrue(message.contains("references 1 token with no matching key"), "the count must be named: " + message);
+        assertTrue(message.contains("[#{doesNotExist}#]"), "the token itself must be named: " + message);
+    }
+
+    @Test
+    @Tag("current")
+    public void validateOrThrow_missingKey_messageEndsWithTheTypoAndAddKeyHint() {
+        String message = missingKeyFailure().getMessage();
+
+        assertTrue(message.contains("Check for a typo in the token's dotted path, or add this key to the resolved source"),
+                "the fix hint must be present: " + message);
+    }
 
     @Test
     public void effectiveBaseChainDefaultsToOwnProjectActiveWhenEnvVersionHasNoDeclaredChain() throws Exception {

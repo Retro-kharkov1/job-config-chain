@@ -97,7 +97,7 @@ Details, the resolution matrix and the failure messages are in the
 | [User guide](docs/README.md) | Front page of the guide. |
 | [Getting started](docs/getting-started/README.md) | Install to first successful build, with screenshots. |
 | [Concepts](docs/concepts/README.md) | Config Sets, base chain, merging, secrets, Deployment Binding. |
-| [User guide: screens](docs/user-guide/README.md) | Manage Jenkins pages, editors, job page, compare, Generate Template. |
+| [User guide: screens](docs/user-guide/README.md) | Manage Jenkins pages, editors, job page, compare, Generate Template, delete, restore and purge; a map of every process to its screenshots. |
 | [Pipeline reference](docs/pipeline/README.md) | Parameters, resolution matrix, encoding, substitution, failure messages. |
 | [Use cases](docs/use-cases/README.md) | Scenario walkthroughs: authoring, deploying, rollback, drift. |
 | [Troubleshooting](docs/troubleshooting/README.md) | Symptom, cause, fix. |

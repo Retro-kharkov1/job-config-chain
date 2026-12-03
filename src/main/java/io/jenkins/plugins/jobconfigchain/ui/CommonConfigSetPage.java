@@ -12,6 +12,9 @@ import net.sf.json.JSONObject;
 import org.kohsuke.stapler.bind.JavaScriptMethod;
 import org.kohsuke.stapler.interceptor.RequirePOST;
 
+import java.util.ArrayList;
+import java.util.List;
+
 /**
  * The global Config Set edit page (see admin-ui.md's "Global level" section), served directly at
  * {@code /configChains/<projectKey>/} — this IS the common Config Set editor, not a separate
@@ -47,6 +50,22 @@ public class CommonConfigSetPage extends ConfigSetPage {
      */
     public String getDisplayName() {
         return projectKey;
+    }
+
+    /**
+     * Jobs whose base chain names this Config Set, each linked to its own Config Chains page: the
+     * env-level pages of this project. The env Config Set role was removed in full (2026-09-14), so
+     * a job's own page is the only per-environment editor left, and this list is how an operator
+     * reaches it from the common editor. Lists every version's reference, active or historical,
+     * because the job page is where that history is visible too.
+     */
+    public List<CrossLink> getUsingJobLinks() {
+        List<CrossLink> links = new ArrayList<>();
+        for (ConfigSetUsageScanner.JobUsage job : ConfigSetUsageScanner.scan(projectKey).getJobs()) {
+            links.add(new CrossLink(job.getFullName(),
+                    job.getUrl() + ConfigTemplatesJobAction.URL_NAME + "/"));
+        }
+        return links;
     }
 
     // ---- Template generation (see pipeline-steps.md's "Template generation" section and

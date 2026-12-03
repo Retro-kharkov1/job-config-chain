@@ -43,9 +43,13 @@ public final class EffectiveConfigResolver {
             TreeNode folded = TreeMergePatch.apply(accumulator, base);
             accumulator = folded == null ? format.emptyObject() : folded;
         }
-        TreeNode patch = (envPatchRaw == null || envPatchRaw.trim().isEmpty())
-                ? format.emptyObject() : format.parse(envPatchRaw);
-        TreeNode merged = TreeMergePatch.apply(accumulator, patch);
+        // No overlay means nothing to merge, so the folded chain is the result. Applying an
+        // empty-object patch would be a no-op for JSON and YAML, but an XML <root/> is a leaf, not
+        // an object, so TreeMergePatch would replace the whole folded base with it (UI-17).
+        if (envPatchRaw == null || envPatchRaw.trim().isEmpty()) {
+            return accumulator;
+        }
+        TreeNode merged = TreeMergePatch.apply(accumulator, format.parse(envPatchRaw));
         return merged == null ? format.emptyObject() : merged;
     }
 

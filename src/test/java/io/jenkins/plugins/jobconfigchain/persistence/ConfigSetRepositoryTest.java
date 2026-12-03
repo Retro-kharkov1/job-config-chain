@@ -4,13 +4,19 @@ import io.jenkins.plugins.jobconfigchain.model.ConfigSet;
 import io.jenkins.plugins.jobconfigchain.model.ConfigSetRole;
 import io.jenkins.plugins.jobconfigchain.model.ContentType;
 import java.util.List;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 import java.io.File;
+import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.attribute.FileTime;
+import java.util.stream.Stream;
 
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -19,6 +25,48 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.fail;
 
 public class ConfigSetRepositoryTest {
+
+    // ---- UI-28: a load never writes the record back (schema-migration decision, test case 1) ----
+
+    private static final String LOAD_ONLY_KEY = "ui28-load-only";
+    private static final long FIXED_MTIME_MILLIS = 1_000_000_000L;
+
+    private Path seedVersionZeroRecord(ConfigSetRepository repository) throws IOException {
+        ConfigSet common = new ConfigSet(LOAD_ONLY_KEY, ConfigSetRole.COMMON, null, "Common", ContentType.JSON);
+        int version = common.addVersion("{\"a\":1}", "seed", "test", 1L);
+        common.activate(version);
+        repository.save(common);
+        try (Stream<Path> files = Files.list(temporaryFolder.toPath())) {
+            return files.findFirst().orElseThrow();
+        }
+    }
+
+    @Test
+    @Tag("current")
+    public void findCommon_onAVersionZeroRecord_doesNotRewriteTheFileBytes() throws Exception {
+        ConfigSetRepository repository = new ConfigSetRepository(temporaryFolder);
+        Path record = seedVersionZeroRecord(repository);
+        assertFalse(new String(Files.readAllBytes(record), StandardCharsets.UTF_8).contains("schemaVersion"),
+                "the fixture must be a version-0 record with no schemaVersion element");
+        byte[] before = Files.readAllBytes(record);
+
+        repository.findCommon(LOAD_ONLY_KEY);
+
+        assertArrayEquals(before, Files.readAllBytes(record), "a load must never write the record back");
+    }
+
+    @Test
+    @Tag("current")
+    public void findCommon_onAVersionZeroRecord_doesNotTouchTheFileModificationTime() throws Exception {
+        ConfigSetRepository repository = new ConfigSetRepository(temporaryFolder);
+        Path record = seedVersionZeroRecord(repository);
+        Files.setLastModifiedTime(record, FileTime.fromMillis(FIXED_MTIME_MILLIS));
+
+        repository.findCommon(LOAD_ONLY_KEY);
+
+        assertEquals(FIXED_MTIME_MILLIS, Files.getLastModifiedTime(record).toMillis(),
+                "a load must not touch the file's modification time");
+    }
 
     @TempDir
     File temporaryFolder;
