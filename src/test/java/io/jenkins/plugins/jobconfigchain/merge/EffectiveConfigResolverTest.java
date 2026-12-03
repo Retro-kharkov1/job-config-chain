@@ -5,6 +5,7 @@ import com.google.gson.JsonParser;
 import io.jenkins.plugins.jobconfigchain.merge.tree.TreeFormats;
 import io.jenkins.plugins.jobconfigchain.merge.tree.TreeNode;
 import io.jenkins.plugins.jobconfigchain.model.ContentType;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 import java.util.Arrays;
@@ -13,7 +14,9 @@ import java.util.List;
 import java.util.stream.Collectors;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
+@Tag("current")
 public class EffectiveConfigResolverTest {
 
     private static TreeNode json(String content) {
@@ -90,5 +93,20 @@ public class EffectiveConfigResolverTest {
         assertEquals(canonical("{\"Logging\":{\"Level\":\"Info\"},\"FeatureB\":true,\"FeatureC\":true,"
                         + "\"Shared\":\"fromEnv\"}"),
                 render(effective));
+    }
+
+    // UI-17 regression: a null overlay must keep the folded XML base. Before the fix the empty
+    // <root/> overlay was a leaf (XmlTreeAdapter.isObject is false), so TreeMergePatch replaced the
+    // whole base with it and key 'a' vanished.
+    @Tag("current")
+    @Test
+    public void nullEnvPatchKeepsFoldedXmlBase() {
+        TreeNode base = TreeFormats.forType(ContentType.XML).parse("<root><a>fromCommon</a></root>");
+
+        TreeNode effective = EffectiveConfigResolver.resolveChain(ContentType.XML,
+                Collections.singletonList(base), null);
+
+        assertTrue(effective.hasChild("a"), "the folded base key 'a' must survive a null overlay");
+        assertEquals("fromCommon", effective.getChild("a").leafAsString());
     }
 }
