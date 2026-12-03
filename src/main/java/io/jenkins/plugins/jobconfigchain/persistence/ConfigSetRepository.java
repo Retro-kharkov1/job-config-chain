@@ -4,6 +4,8 @@ import hudson.XmlFile;
 import hudson.util.XStream2;
 import io.jenkins.plugins.jobconfigchain.model.ConfigSet;
 import io.jenkins.plugins.jobconfigchain.model.ConfigSetRole;
+import io.jenkins.plugins.jobconfigchain.model.SchemaVersioning;
+import io.jenkins.plugins.jobconfigchain.model.TooNewSchemaException;
 import jenkins.model.Jenkins;
 
 import java.io.File;
@@ -86,11 +88,12 @@ public class ConfigSetRepository {
      *         incoming one is not - i.e. an ordinary save, not a lifecycle operation.
      */
     public void save(ConfigSet configSet) {
-        if (!configSet.isDeleted()) {
-            ConfigSet existing = load(configSet.getStorageKey());
-            if (existing != null && existing.isDeleted()) {
-                throw new ConfigSetDeletedException(configSet.getStorageKey());
-            }
+        // Always read the on-disk record, not only for a live incoming one: load refuses a too-new
+        // record, and no save may overwrite data written by a newer release (a downgrade must not
+        // destroy it).
+        ConfigSet existing = load(configSet.getStorageKey());
+        if (!configSet.isDeleted() && existing != null && existing.isDeleted()) {
+            throw new ConfigSetDeletedException(configSet.getStorageKey());
         }
         write(configSet);
     }
@@ -100,6 +103,7 @@ public class ConfigSetRepository {
      * {@link #restoreCommon(String)}.
      *
      * @throws IllegalStateException if there is no such Config Set, or it is already deleted.
+     * @throws TooNewSchemaException if the stored record is newer than this build supports (file untouched).
      */
     public synchronized void softDeleteCommon(String projectKey, String actor, long epochMillis) {
         ConfigSet configSet = requireForLifecycle(projectKey);
@@ -182,12 +186,16 @@ public class ConfigSetRepository {
         return listCommon(true);
     }
 
+    /**
+     * Unloadable records are skipped, so a Config Set this build refuses is never offered in a picker
+     * and never fails the listing of the others; it is shown by {@link #listUnloadableCommon()} instead.
+     */
     private List<ConfigSet> listCommon(boolean deleted) {
         List<ConfigSet> result = new ArrayList<>();
         for (File f : listXmlFiles()) {
             String name = baseName(f);
             if (name.endsWith("--common")) {
-                ConfigSet loaded = load(name);
+                ConfigSet loaded = loadOrNullIfRefused(name);
                 if (loaded != null && loaded.isDeleted() == deleted) {
                     result.add(loaded);
                 }
@@ -195,6 +203,36 @@ public class ConfigSetRepository {
         }
         result.sort(Comparator.comparing(ConfigSet::getProjectKey));
         return result;
+    }
+
+    /**
+     * The common Config Sets this build refuses to load because their schemaVersion is newer than it
+     * supports or invalid. They are never silently absent: the root list screen shows them. Sorted by
+     * storage key. Carries no record content.
+     */
+    public List<UnloadableEntry> listUnloadableCommon() {
+        List<UnloadableEntry> result = new ArrayList<>();
+        for (File f : listXmlFiles()) {
+            String name = baseName(f);
+            if (!name.endsWith("--common")) {
+                continue;
+            }
+            try {
+                load(name);
+            } catch (TooNewSchemaException e) {
+                result.add(new UnloadableEntry(e.getStorageKey(), e.getFoundVersion(), e.getMaxVersion()));
+            }
+        }
+        result.sort(Comparator.comparing(UnloadableEntry::storageKey));
+        return result;
+    }
+
+    private ConfigSet loadOrNullIfRefused(String storageKey) {
+        try {
+            return load(storageKey);
+        } catch (TooNewSchemaException e) {
+            return null;
+        }
     }
 
     /**
@@ -226,16 +264,27 @@ public class ConfigSetRepository {
         return name.substring(0, name.length() - ".xml".length());
     }
 
+    /**
+     * Reads one record and refuses it, after the read returned, when it or anything nested in it carries a
+     * schemaVersion this build cannot load. The check is here and not in {@code readResolve()} because a
+     * throw out of a nested object during XStream's read may be swallowed, leaving a half-populated record.
+     * Every read path (find, save guard, lifecycle, purge, list) goes through here.
+     *
+     * @throws TooNewSchemaException with the storage key; the file is not touched
+     */
     private ConfigSet load(String storageKey) {
         XmlFile file = xmlFile(storageKey);
         if (!file.exists()) {
             return null;
         }
+        ConfigSet loaded;
         try {
-            return (ConfigSet) file.read();
+            loaded = (ConfigSet) file.read();
         } catch (IOException e) {
             throw new UncheckedIOException("Failed to load ConfigSet " + storageKey, e);
         }
+        SchemaVersioning.requireLoadable(loaded, storageKey);
+        return loaded;
     }
 
     private XmlFile xmlFile(String storageKey) {
