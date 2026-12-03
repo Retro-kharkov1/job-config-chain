@@ -94,13 +94,17 @@ async function deleteOpenSet(page: Page): Promise<void> {
   await expect(page.locator(LIVE_ROW_LINK), 'deleted set must not be listed as live').toHaveCount(0);
 }
 
-// Ticks "Show deleted" and checks the deleted row offers both Restore and Purge.
+// Ticks "Show deleted" and checks the deleted row offers both Restore and Purge, by their per-set id hooks.
 async function showDeletedRow(page: Page): Promise<void> {
   await page.locator('#showDeletedToggle').check();
   await expect(
-    page.locator(`#commonConfigSetsTableWrap [data-project-key="${PROJECT_KEY}"]`),
-    'deleted row must offer Restore and Purge',
-  ).toHaveCount(2);
+    page.locator(`#commonConfigSetsTableWrap #restoreBtn-${PROJECT_KEY}`),
+    'deleted row must offer Restore',
+  ).toBeVisible();
+  await expect(
+    page.locator(`#commonConfigSetsTableWrap #purgeBtn-${PROJECT_KEY}`),
+    'deleted row must offer Purge',
+  ).toBeVisible();
 }
 
 // Restore reloads the set page: the live header carries Delete again and the Restore control is gone.
@@ -163,11 +167,13 @@ test('@current delete, restore, delete and purge a sample Config Set from its pa
     await page.waitForURL(new RegExp(`/${PROJECT_KEY}/$`), { timeout: 60_000 });
     await expect(page.locator('#restoreConfigSetBtn')).toBeVisible({ timeout: 30_000 });
     await expect(purgeButton, 'purge control must be offered after delete').toBeVisible();
+    await expect(page.locator('#deletedSetBanner'), 'deleted set page shows the deleted banner').toBeVisible();
     await page.screenshot({ path: `${EVIDENCE}/04-deleted-set-restore-and-purge.png`, fullPage: true });
     await cropShot(page, `${USER_GUIDE}/deleted-set-restore-and-purge.png`, headerRow, headerRow, 120, 200);
 
     // Restore: the set is live again and its version history is intact.
     await restoreDeletedSet(page);
+    await expect(page.locator('#deletedSetBanner'), 'live set page has no deleted banner').toHaveCount(0);
     await expect(historyBody.locator('[id^="historyRow-"]').first(), 'version history kept after restore').toBeVisible();
     await cropShot(page, `${USER_GUIDE}/restore-result.png`, headerRow, historyBody);
 
