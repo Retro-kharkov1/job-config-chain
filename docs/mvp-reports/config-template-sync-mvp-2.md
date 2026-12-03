@@ -102,4 +102,4 @@ F2 of MVP 1 (live run of delete, restore and purge): passed. Browser run part a 
 | items by state (open, in progress, review, done, closed) | done 7; open 0; in progress 0; review 0; closed 0 |
 | deferred | 0 |
 | moved, per reason | 2 (found in the close window, not a blocker: 1; follow-up, not a blocker: 1) |
-| run, review and verification findings, per kind | 1 open row (checks not yet recorded as passed); 1 visual deviation moved to MVP 3; browser run part c pending |
+| run, review and verification findings, per kind | 1 open row (checks not yet recorded as passed); 1 visual deviation moved to MVP 3; browser run part c 11 passed, 1 skipped |
