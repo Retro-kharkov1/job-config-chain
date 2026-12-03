@@ -138,10 +138,11 @@
             <td>${%status.deleted}</td>
             <td>
               <div class="ctsync-btn-row ctsync-btn-row--flush">
-                <button type="button" class="jenkins-button ctsync-restore-btn"
+                <!-- UI-41: ids unique per row (project key), stable test hooks next to the class the script wires. -->
+                <button type="button" id="restoreBtn-${cs.projectKey}" class="jenkins-button ctsync-restore-btn"
                         data-project-key="${cs.projectKey}" title="${%restore.title}"
                         >${%restore.label}</button>
-                <button type="button" class="jenkins-button jenkins-button--destructive ctsync-purge-btn"
+                <button type="button" id="purgeBtn-${cs.projectKey}" class="jenkins-button jenkins-button--destructive ctsync-purge-btn"
                         data-project-key="${cs.projectKey}" title="${%purge.title}"
                         ><l:icon src="symbol-trash" class="icon-sm"/> ${%purge.label}</button>
               </div>
