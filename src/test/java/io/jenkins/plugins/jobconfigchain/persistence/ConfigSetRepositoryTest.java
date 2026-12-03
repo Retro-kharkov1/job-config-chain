@@ -137,6 +137,7 @@ public class ConfigSetRepositoryTest {
      * persisted XML on disk (reproducing the pre-feature file shape byte-for-byte) before reloading.
      */
     @Test
+    @Tag("current")
     public void oldShapeFixtureWithNoContentTypeElementDefaultsToJson() throws Exception {
         File baseDir = temporaryFolder;
         ConfigSetRepository repository = new ConfigSetRepository(baseDir);
@@ -147,7 +148,9 @@ public class ConfigSetRepositoryTest {
 
         File xmlFile = new File(baseDir, "legacy-app--common.xml");
         String xml = new String(Files.readAllBytes(xmlFile.toPath()), StandardCharsets.UTF_8);
-        String stripped = xml.replaceAll("<contentType>[^<]*</contentType>\\s*", "");
+        // A pre-feature file also predates schemaVersion; leaving <schemaVersion>1 in place would skip the migrator (AC-9).
+        String stripped = xml.replaceAll("<contentType>[^<]*</contentType>\\s*", "")
+                .replaceAll("\\s*<schemaVersion>1</schemaVersion>", "");
         Files.write(xmlFile.toPath(), stripped.getBytes(StandardCharsets.UTF_8));
 
         ConfigSet reloaded = repository.findCommon("legacy-app");
