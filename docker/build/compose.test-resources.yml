@@ -32,9 +32,11 @@ networks:
     name: config-template-sync-test_default
     labels:
       space: config-template-sync
+      com.a2a-office.protected: "true"
 
 volumes:
   maven_repo:
     name: config-template-sync-test_maven_repo
     labels:
       space: config-template-sync
+      com.a2a-office.protected: "true"
