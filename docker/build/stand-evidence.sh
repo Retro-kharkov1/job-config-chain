@@ -28,7 +28,8 @@ log() { echo "[stand-evidence] $*" >&2; }
 # Builder-cache prune is skipped: no label filter is documented for `docker builder prune`, and an unfiltered prune
 # would reach other spaces' cache (rule containers-only-via-compose-named-by-space; container ownership).
 log "builder prune: not run (no label filter)"
-red() { log "RED: $*"; exit 1; }
+PHASE="build"
+red() { log "RED: $*"; echo "stand ${PHASE}: FAILED ${SHORT:-unknown} $*"; exit 1; }
 
 cleanup() {
   if docker compose -p config-template-sync-test -f docker-compose.yml -f docker/build/compose.stand-evidence.yml rm -sf jenkins >&2; then
@@ -47,7 +48,12 @@ cleanup() {
 
 SHA="$(git rev-parse HEAD)" || red "git rev-parse HEAD failed"
 [ -n "$SHA" ] || red "empty dev tip sha"
-log "dev tip $SHA"
+SHORT="${SHA:0:7}"
+EXPECT="${1:-}"
+if [ -n "$EXPECT" ] && [ "$SHORT" != "$EXPECT" ]; then
+  red "HEAD is $SHORT, the brief names dev tip $EXPECT"
+fi
+log "dev tip $SHA ($SHORT)"
 git diff --quiet HEAD -- || red "tracked files differ from the dev tip $SHA; the build gate needs the committed tree"
 
 # Preflight (2): the sources the build needs exist at the dev tip.
@@ -86,6 +92,7 @@ REV="$(docker image inspect "$STAND_EVIDENCE_IMAGE" --format '{{index .Config.La
 [ "$REV" = "$SHA" ] || red "revision label is '${REV}', expected $SHA"
 
 # Start: the service waits for its compose healthcheck.
+PHASE="start"
 docker compose -p config-template-sync-test -f docker-compose.yml -f docker/build/compose.stand-evidence.yml up -d --no-deps --no-build --wait --wait-timeout "$WAIT_TIMEOUT_S" jenkins >&2 || {
   docker compose -p config-template-sync-test -f docker-compose.yml -f docker/build/compose.stand-evidence.yml logs --tail 80 jenkins >&2
   red "jenkins did not reach green"
@@ -96,8 +103,8 @@ printf '%s\n' "$PS_JSON" | grep -q '"State":"running"' || red "jenkins is not ru
 printf '%s\n' "$PS_JSON" | grep -q '"Health":"healthy"' || red "jenkins is not healthy: $PS_JSON"
 log "jenkins running and healthy"
 
-BUILD_LINE="stand build: ok ${SHA} ${STAND_EVIDENCE_IMAGE}"
-START_LINE="stand start: green ${SHA} ${SERVICES_LINE}"
+BUILD_LINE="stand build: ok ${SHORT} ${STAND_EVIDENCE_IMAGE}"
+START_LINE="stand start: green ${SHORT} ${SERVICES_LINE}"
 printf '%s\n%s\n' "$BUILD_LINE" "$START_LINE" > "$SUMMARY"
 echo "$BUILD_LINE"
 echo "$START_LINE"
