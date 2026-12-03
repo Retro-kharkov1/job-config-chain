@@ -6,6 +6,7 @@ import hudson.FilePath;
 import hudson.model.Job;
 import hudson.model.Run;
 import hudson.model.TaskListener;
+import io.jenkins.plugins.jobconfigchain.model.TooNewSchemaException;
 import io.jenkins.plugins.jobconfigchain.persistence.ConfigSetRepository;
 
 import org.jenkinsci.plugins.workflow.steps.Step;
@@ -140,6 +141,15 @@ public class ConfigChainValidateStep extends Step {
 
         @Override
         protected Void run() throws Exception {
+            try {
+                return runResolved();
+            } catch (TooNewSchemaException refusal) {
+                // A refused Config Set or job override: fail with a message, never a stack trace.
+                throw StepSupport.refusedRecord(refusal);
+            }
+        }
+
+        private Void runResolved() throws Exception {
             TaskListener listener = getContext().get(TaskListener.class);
             FilePath workspace = getContext().get(FilePath.class);
             Run<?, ?> run = getContext().get(Run.class);
