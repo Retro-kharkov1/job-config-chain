@@ -7,6 +7,7 @@ import io.jenkins.plugins.jobconfigchain.persistence.ConfigDeploymentBindingRepo
 import org.jenkinsci.plugins.workflow.job.WorkflowJob;
 import org.jenkinsci.plugins.workflow.job.WorkflowRun;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.jvnet.hudson.test.JenkinsRule;
 import org.jvnet.hudson.test.junit.jupiter.WithJenkins;
@@ -48,6 +49,7 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
  * <p>Characterization test: green on current code, must stay green after the fixes.</p>
  */
 @WithJenkins
+@Tag("current")
 public class RedeployReplaySafetyNetTest {
 
     private static final String FILE = "app.cfg";

@@ -43,6 +43,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * {@code EnvConfigSetPage} themselves) was retired in full, not deprecated.
  */
 @WithJenkins
+@Tag("current")
 public class ConfigChainSubstituteStepTest {
 
     private JenkinsRule jenkins;
