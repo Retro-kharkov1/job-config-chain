@@ -17,8 +17,8 @@ services:
       context: .
       dockerfile: docker/test-jenkins/Dockerfile
     ports:
-      - "28080:8080"   # Jenkins UI -> http://localhost:28080
-      - "58000:50000"  # inbound agent port; unused by this single-controller setup, harmless to expose
+      - "127.0.0.1:28080:8080"   # Jenkins UI -> http://localhost:28080 (loopback only)
+      - "127.0.0.1:58000:50000"  # inbound agent port; unused by this single-controller setup, harmless to expose
     environment:
       - JAVA_OPTS=-Djenkins.install.runSetupWizard=false
     volumes:

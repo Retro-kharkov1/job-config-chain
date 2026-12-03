@@ -172,6 +172,14 @@ case "$CC_CODE" in
   *) row "GET $BASE_URL/manage/configChains/" FAIL "HTTP $CC_CODE" ;;
 esac
 
+PORT_28080="$(docker port "$NEW_ID" 8080/tcp 2>/dev/null)"
+PORT_58000="$(docker port "$NEW_ID" 50000/tcp 2>/dev/null)"
+if [ "$PORT_28080" = "127.0.0.1:28080" ] && [ "$PORT_58000" = "127.0.0.1:58000" ]; then
+  row "published ports bound to 127.0.0.1 only" PASS "8080->$PORT_28080; 50000->$PORT_58000"
+else
+  row "published ports bound to 127.0.0.1 only" FAIL "8080->'${PORT_28080}' 50000->'${PORT_58000}' (expected 127.0.0.1:28080 and 127.0.0.1:58000 only)"
+fi
+
 RUN_IMAGE_ID="$(docker inspect "$NEW_ID" --format '{{.Image}}' 2>/dev/null)"
 RUN_REV="$(docker image inspect "$RUN_IMAGE_ID" --format '{{index .Config.Labels "org.opencontainers.image.revision"}}' 2>/dev/null)"
 if { [ "$RUN_REV" = "$MERGE_SHA" ] || [ "$RUN_REV" = "$HEAD_SHA" ]; } && [ "$RUN_IMAGE_ID" = "$IMAGE_ID" ]; then
