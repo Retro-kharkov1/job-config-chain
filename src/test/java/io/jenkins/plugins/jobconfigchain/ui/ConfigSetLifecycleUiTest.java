@@ -7,8 +7,10 @@ import io.jenkins.plugins.jobconfigchain.model.ConfigSetRole;
 import io.jenkins.plugins.jobconfigchain.model.ContentType;
 import io.jenkins.plugins.jobconfigchain.persistence.ConfigSetRepository;
 import net.sf.json.JSONObject;
+import org.htmlunit.html.HtmlAnchor;
 import org.htmlunit.html.HtmlPage;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.jvnet.hudson.test.JenkinsRule;
 import org.jvnet.hudson.test.junit.jupiter.WithJenkins;
@@ -295,6 +297,7 @@ public class ConfigSetLifecycleUiTest {
     // ---- Rendering ------------------------------------------------------------------------------
 
     @Test
+    @Tag("current")
     public void theDeleteButtonRendersOnALiveConfigSetAndNotOnAnAbsentOne() throws Exception {
         seed("rendered-app");
 
@@ -308,6 +311,7 @@ public class ConfigSetLifecycleUiTest {
     }
 
     @Test
+    @Tag("current")
     public void aDeletedPageOffersRestoreAndPurgeAndNeverTheCreateItNotice() throws Exception {
         seed("withdrawn-app");
         page("withdrawn-app").jsDeleteConfigSet(confirm("withdrawn-app").toString());
@@ -327,6 +331,7 @@ public class ConfigSetLifecycleUiTest {
     }
 
     @Test
+    @Tag("current")
     public void theJobPageNeverOffersDeletion() throws Exception {
         WorkflowJob job = jenkins.createProject(WorkflowJob.class, "untouched-job");
 
@@ -363,5 +368,73 @@ public class ConfigSetLifecycleUiTest {
         // nothing at all.
         HtmlPage invented = markupClient().goTo("manage/configChains/?deleted=never-existed");
         assertFalse(invented.asNormalizedText().contains("never-existed"));
+    }
+
+    // ---- BUG-05: cross-links between a project's common page and its job pages -------------------
+    // The env Config Set role was removed (2026-09-14), so a job's own Config Chains page is the
+    // per-environment editor. These pin the two directions of the click-through path by the hrefs a
+    // browser would follow, not by the markup's structure.
+
+    @Test
+    @Tag("current")
+    public void commonPageLinksEachJobThatUsesItToThatJobsConfigChainsPage() throws Exception {
+        seed("linked-project");
+        jobReferencing("consumer-of-linked", List.of("linked-project"), 0);
+        jobReferencing("unrelated-job", List.of("other-project"), 0);
+
+        HtmlPage common = markupClient().goTo("manage/configChains/linked-project/");
+
+        assertNotNull(common.getElementById("usedByList"), "a job that uses this Config Set must be listed");
+        List<String> hrefs = hrefsOf(common);
+        assertTrue(hrefs.stream().anyMatch(h -> h.endsWith("/job/consumer-of-linked/configChains/")),
+                "the common page must link to the using job's Config Chains page: " + hrefs);
+        assertFalse(hrefs.stream().anyMatch(h -> h.contains("/job/unrelated-job/")),
+                "a job that does not name this Config Set must not be listed: " + hrefs);
+    }
+
+    @Test
+    @Tag("current")
+    public void commonPageSaysSoAndLinksNothingWhenNoJobUsesIt() throws Exception {
+        seed("lonely-project");
+
+        HtmlPage common = markupClient().goTo("manage/configChains/lonely-project/");
+
+        assertNotNull(common.getElementById("usedByNone"), "the empty state must say no job uses it");
+        assertNull(common.getElementById("usedByList"), "there must be no job link to render");
+    }
+
+    @Test
+    @Tag("current")
+    public void jobPageLinksBackToEachCommonConfigSetItsActiveChainNames() throws Exception {
+        seed("parent-project");
+        jobReferencing("child-job", List.of("parent-project"), 0);
+
+        HtmlPage job = markupClient().goTo("job/child-job/configChains/");
+
+        assertNotNull(job.getElementById("commonConfigSetLinks"),
+                "a job whose active chain names a common Config Set must show the back-link row");
+        List<String> hrefs = hrefsOf(job);
+        assertTrue(hrefs.stream().anyMatch(h -> h.endsWith("/configChains/parent-project/")),
+                "the job page must link back to its common Config Set's editor: " + hrefs);
+    }
+
+    @Test
+    @Tag("current")
+    public void jobPageShowsNoBackLinkWhenItInheritsFromNoCommonConfigSet() throws Exception {
+        WorkflowJob job = jenkins.createProject(WorkflowJob.class, "no-chain-job");
+
+        HtmlPage rendered = markupClient().goTo("job/" + job.getName() + "/configChains/");
+
+        assertNull(rendered.getElementById("commonConfigSetLinks"),
+                "with an empty base chain there is no common Config Set to link back to");
+    }
+
+    /** Every link target on the page, as rendered. */
+    private static List<String> hrefsOf(HtmlPage page) {
+        List<String> hrefs = new ArrayList<>();
+        for (HtmlAnchor anchor : page.getAnchors()) {
+            hrefs.add(anchor.getHrefAttribute());
+        }
+        return hrefs;
     }
 }

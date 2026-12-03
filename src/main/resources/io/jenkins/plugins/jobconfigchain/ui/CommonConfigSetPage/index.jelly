@@ -109,6 +109,25 @@
         </j:when>
       </j:choose>
 
+      <!-- Links down to the env-level pages of this project (BUG-05): each job whose base chain names
+           this Config Set. Sits above the editing sections so the way into a job is visible at once. -->
+      <div id="usedByDetails">
+      <f:section title="${%usedBy.heading}">
+        <j:choose>
+          <j:when test="${it.usingJobLinks.isEmpty()}">
+            <p class="ctsync-muted" id="usedByNone">${%usedBy.none}</p>
+          </j:when>
+          <j:otherwise>
+            <ul id="usedByList">
+              <j:forEach var="link" items="${it.usingJobLinks}">
+                <li><a href="${rootURL}/${link.href}">${link.label}</a></li>
+              </j:forEach>
+            </ul>
+          </j:otherwise>
+        </j:choose>
+      </f:section>
+      </div>
+
       <div id="secretsManifestDetails">
       <f:section title="${%secretsManifest.heading}">
         <p>${%secretsManifest.intro('__SECRET__')}</p>

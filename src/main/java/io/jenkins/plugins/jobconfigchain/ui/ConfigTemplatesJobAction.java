@@ -184,6 +184,25 @@ public class ConfigTemplatesJobAction implements Action {
         return "job";
     }
 
+    /**
+     * The common Config Sets this job's ACTIVE version names in its base chain, each linked to that
+     * project's common editor. The link is for the operator who lands here from a job and wants the
+     * project it inherits from; it reads the saved active version, not the unsaved draft, so the
+     * target is always a set the running job actually uses.
+     */
+    public List<CrossLink> getCommonConfigSetLinks() {
+        JobConfigTemplateVersion active = getActiveVersion();
+        if (active == null || active.getBaseChain() == null) {
+            return List.of();
+        }
+        List<CrossLink> links = new ArrayList<>();
+        for (BaseConfigReference ref : active.getBaseChain()) {
+            links.add(new CrossLink(ref.getProjectKey(),
+                    ConfigTemplatesRootAction.URL_NAME + "/" + ref.getProjectKey() + "/"));
+        }
+        return links;
+    }
+
     /** Mirrors EnvConfigSetPage#getAvailableCommonProjectKeys(). */
     public List<String> getAvailableCommonProjectKeys() {
         List<String> keys = new ArrayList<>();
