@@ -159,7 +159,11 @@ public class ConfigDeploymentBindingRepository {
     /** Temp file in the same directory, then an atomic move, so a crash never leaves a half-written file. */
     private void replaceFile(String content) throws IOException {
         Path target = file.toPath();
-        Path temp = Files.createTempFile(target.getParent(), FILE_NAME, ".tmp");
+        Path directory = target.toAbsolutePath().getParent();
+        if (directory == null) {
+            throw new IOException("Cannot locate the directory of " + target);
+        }
+        Path temp = Files.createTempFile(directory, FILE_NAME, ".tmp");
         try {
             Files.writeString(temp, content, StandardCharsets.UTF_8);
             Files.move(temp, target, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
