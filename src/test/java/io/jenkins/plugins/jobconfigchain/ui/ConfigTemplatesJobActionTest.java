@@ -1233,6 +1233,17 @@ public class ConfigTemplatesJobActionTest {
         Object row1Json = engine.eval("JSON.stringify(projectOptionsForRow(1))");
         assertEquals("[\"json-proj\"]", row1Json, "row #2+ must be filtered to row #1's resolved ContentType — 'xml-proj' does not "
                 + "match 'json-proj's JSON type");
+
+        // Grip arming: native drag-and-drop reports dragstart on the draggable row, so the drag is
+        // gated by a flag that the grip's mousedown arms, not by the event target.
+        assertEquals(Boolean.FALSE, engine.eval("isBaseChainDragAllowed()"),
+                "a row must not be draggable until its grip is pressed");
+        engine.eval("armBaseChainGrip();");
+        assertEquals(Boolean.TRUE, engine.eval("isBaseChainDragAllowed()"),
+                "pressing the grip must allow the row drag");
+        engine.eval("disarmBaseChainGrip();");
+        assertEquals(Boolean.FALSE, engine.eval("isBaseChainDragAllowed()"),
+                "a mouseup or dragend must disarm the grip again");
     }
 
     @Test
