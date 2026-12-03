@@ -27,6 +27,9 @@
    centres it. Multi-button cells use a .ctsync-btn-row wrapper instead (:only-child excludes them). */
 .ctsync-page .jenkins-table .jenkins-button svg { width: 1rem !important; height: 1rem !important; }
 .ctsync-page .jenkins-table td > .jenkins-button:only-child { display: flex; width: fit-content; }
+/* Core's `.jenkins-table .jenkins-button` shrinks side padding to 0.75rem; the secrets manifest buttons must
+   match the standard 0.5rem 1rem of the Add button beside them. Markup cannot opt out of that descendant rule. */
+.ctsync-page .jenkins-table .ctsync-remove-secret-btn { padding: 0.5rem 1rem; }
 /* Several buttons in one cell: a flex row centres them; core's -10px margins would only offset them. */
 .ctsync-page .jenkins-table td > .ctsync-btn-row { flex-wrap: nowrap; }
 .ctsync-page .jenkins-table td > .ctsync-btn-row .jenkins-button { margin: 0; }
