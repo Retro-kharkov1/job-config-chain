@@ -3,14 +3,16 @@
 # config-template-sync-test (never the owner stand project config-template-sync).
 set -euo pipefail
 
-SNAP="C:/Users/retro/AppData/Local/Temp/claude/c746909b08787762/130f66e8-c5ad-438a-938e-2bef00aab66d/scratchpad/cts-snapshot"
 LIVE="C:/Repos/Retro-kharkov1/config-template-sync"
+# Under artifacts/ (git-ignored): a temp folder can be cleared by a reboot or cleanup, which would break the run.
+SNAP="${LIVE}/artifacts/e2e-snapshot"
 PROJECT="config-template-sync-test"
 
 # Snapshot copy once at job start; the live tree (edited by another agent) is only read.
-# robocopy exit codes 0-7 are success.
+# robocopy exit codes 0-7 are success. The snapshot sits inside the live tree, so its own folder is excluded
+# from the copy source; otherwise each run would copy the previous snapshot into itself.
 set +e
-robocopy.exe "${LIVE}" "${SNAP}" /MIR /XD .git target .m2 /NFL /NDL /NJH /NJS /NP > /dev/null
+robocopy.exe "${LIVE}" "${SNAP}" /MIR /XD .git target .m2 "${LIVE}/artifacts" /NFL /NDL /NJH /NJS /NP > /dev/null
 rc=$?
 set -e
 if [ "${rc}" -ge 8 ]; then

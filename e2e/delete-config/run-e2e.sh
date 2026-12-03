@@ -3,8 +3,9 @@
 # against the Jenkins started by stack-up.sh. Uses the same snapshot and overlay files.
 set -euo pipefail
 
-SNAP="C:/Users/retro/AppData/Local/Temp/claude/c746909b08787762/130f66e8-c5ad-438a-938e-2bef00aab66d/scratchpad/cts-snapshot"
 LIVE="C:/Repos/Retro-kharkov1/config-template-sync"
+# Same snapshot as stack-up.sh, under artifacts/ (git-ignored).
+SNAP="${LIVE}/artifacts/e2e-snapshot"
 PROJECT="config-template-sync-test"
 # E2E_EVIDENCE_DIR and E2E_SPEC are read by compose.e2e.yml; unset values keep the delete-config defaults.
 EVIDENCE="${E2E_EVIDENCE_DIR:-C:/Repos/.space-knowledge/spaces/config-template-sync/docs/development/evidence/delete-config-2026-12-02}"
