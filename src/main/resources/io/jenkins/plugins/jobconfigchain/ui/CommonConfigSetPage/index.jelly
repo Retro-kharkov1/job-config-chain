@@ -264,29 +264,32 @@
       </div>
 
       <div id="editorDetails">
-      <f:section title="${%editor.heading}">
-
-        <!-- Stray duplicate heading removed (found live, 2026-09-04): f:section already renders
-             this same editor.heading text as its own title bar above — a second bold heading
-             here was leftover from before the accordion-to-f:section conversion and is dead
-             weight now that no sibling element still needs this row's flex layout. -->
-        <div class="ctsync-btn-row help-sibling">
-          <button type="button" id="modeEditBtn"
-                 class="jenkins-button jenkins-button--primary" title="${%modeEdit.title}"
-                 ><l:icon src="symbol-edit" class="icon-sm"/> ${%modeEdit.label}</button>
-          <j:choose>
-            <j:when test="${it.templateAvailable}">
-              <button type="button" id="modeGenerateBtn"
-                     class="jenkins-button" title="${%generateTemplate.title}"
-                     ><l:icon src="symbol-document-text" class="icon-sm"/> ${%generateTemplate.label}</button>
-            </j:when>
-            <j:otherwise>
-              <button type="button" id="modeGenerateBtn"
-                     class="jenkins-button" disabled="disabled"
-                     title="${%generateTemplate.disabledTitle}"><l:icon src="symbol-document-text" class="icon-sm"/> ${%generateTemplate.label}</button>
-            </j:otherwise>
-          </j:choose>
-          <f:helpLink url="/plugin/job-config-chain/help/help-commonEditor.html" featureName="${%editor.heading}"/>
+      <section class="jenkins-section">
+        <!-- Title row (UI-24, 2026-12-03): the Editor title sits left and the mode buttons right on ONE
+             flex row (space-between), the same markup as the shared lib/jobconfigchain/editorBlock.jelly
+             that the job Config Chains page renders. f:section puts its title in its own sibling div, so it
+             cannot share a line with a button row; this block reproduces f:section's markup by hand, so the
+             title and the buttons can share one row. Element ids (modeEditBtn, modeGenerateBtn) are unchanged. -->
+        <div class="jenkins-section__title ctsync-section-title-row help-sibling">
+          <span>${%editor.heading}</span>
+          <div class="ctsync-btn-row ctsync-btn-row--flush">
+            <button type="button" id="modeEditBtn"
+                   class="jenkins-button jenkins-button--primary" title="${%modeEdit.title}"
+                   ><l:icon src="symbol-edit" class="icon-sm"/> ${%modeEdit.label}</button>
+            <j:choose>
+              <j:when test="${it.templateAvailable}">
+                <button type="button" id="modeGenerateBtn"
+                       class="jenkins-button" title="${%generateTemplate.title}"
+                       ><l:icon src="symbol-document-text" class="icon-sm"/> ${%generateTemplate.label}</button>
+              </j:when>
+              <j:otherwise>
+                <button type="button" id="modeGenerateBtn"
+                       class="jenkins-button" disabled="disabled"
+                       title="${%generateTemplate.disabledTitle}"><l:icon src="symbol-document-text" class="icon-sm"/> ${%generateTemplate.label}</button>
+              </j:otherwise>
+            </j:choose>
+            <f:helpLink url="/plugin/job-config-chain/help/help-commonEditor.html" featureName="${%editor.heading}"/>
+          </div>
         </div>
         <f:helpArea/>
 
@@ -404,7 +407,7 @@
                   class="jenkins-button"
                   title="${%saveActivate.title}">${%saveActivate.label}</button>
         </div>
-      </f:section>
+      </section>
       </div>
 
       <!-- HTML5 parsing note: <script> is never a void element - a self-closed <script .../>
