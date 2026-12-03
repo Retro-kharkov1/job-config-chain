@@ -19,6 +19,7 @@ import org.htmlunit.WebRequest;
 import org.htmlunit.html.HtmlPage;
 import org.jenkinsci.plugins.plaincredentials.impl.StringCredentialsImpl;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.jvnet.hudson.test.JenkinsRule;
 import org.jvnet.hudson.test.junit.jupiter.WithJenkins;
@@ -28,8 +29,12 @@ import javax.script.ScriptEngine;
 import javax.script.ScriptEngineManager;
 import javax.script.ScriptException;
 import java.net.URL;
+import java.io.IOException;
+import java.io.InputStream;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Properties;
+import java.util.stream.Collectors;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -47,6 +52,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * flow entirely.
  */
 @WithJenkins
+@Tag("current")
 public class ConfigTemplatesJobActionTest {
 
     private JenkinsRule jenkins;
@@ -136,6 +142,63 @@ public class ConfigTemplatesJobActionTest {
                 + "banner without a page reload");
         assertTrue(findJobAction(project).isExists(), "and the property must actually exist "
                 + "server-side, confirming this isn't a client-only flag");
+    }
+
+    // ---- BUG-11: the job page's Generate Template tooltip names this job's own draft ----
+
+    private static final String JOB_OWN_DRAFT_PHRASE = "this job's own override draft";
+    private static final String LAYERS_OWN_PHRASE = "layers own";
+
+    private String generateTemplateTooltipOf(String jobName) throws Exception {
+        JenkinsRule.WebClient wc = jenkins.createWebClient();
+        wc.getOptions().setJavaScriptEnabled(false);
+        HtmlPage page = wc.goTo("job/" + jobName + "/configChains/");
+        return page.getElementById("generateTemplateBtn").getAttribute("title");
+    }
+
+    @Test
+    @Tag("current")
+    public void jobPage_generateTemplateTooltip_namesThisJobsOwnDraft() throws Exception {
+        WorkflowJob project = jenkins.createProject(WorkflowJob.class, "bug11-tooltip-names-job");
+
+        String tooltip = generateTemplateTooltipOf(project.getName());
+
+        assertTrue(tooltip.contains(JOB_OWN_DRAFT_PHRASE), "the tooltip must name this job's own draft: " + tooltip);
+    }
+
+    @Test
+    @Tag("current")
+    public void jobPage_generateTemplateTooltip_doesNotSayLayersOwn() throws Exception {
+        WorkflowJob project = jenkins.createProject(WorkflowJob.class, "bug11-tooltip-nolayers-job");
+
+        String tooltip = generateTemplateTooltipOf(project.getName());
+
+        assertFalse(tooltip.contains(LAYERS_OWN_PHRASE), "the tooltip must not carry the layer wording: " + tooltip);
+    }
+
+    // ---- BUG-19: the job page's empty-state keys are defined in its own bundle ----
+
+    private static final List<String> JOB_PAGE_EMPTY_STATE_KEYS =
+            List.of("emptyState.noSecrets", "emptyState.noVersions", "emptyState.noBaseChain");
+
+    @Test
+    @Tag("current")
+    public void jobActionBundle_definesEveryEmptyStateKeyTheJobPageUses() throws Exception {
+        Properties bundle = jobActionBundle();
+
+        List<String> undefined = JOB_PAGE_EMPTY_STATE_KEYS.stream()
+                .filter(key -> bundle.getProperty(key, "").isBlank())
+                .collect(Collectors.toList());
+
+        assertTrue(undefined.isEmpty(), "keys with no text in ConfigTemplatesJobAction/index.properties: " + undefined);
+    }
+
+    private static Properties jobActionBundle() throws IOException {
+        Properties bundle = new Properties();
+        try (InputStream in = ConfigTemplatesJobAction.class.getResourceAsStream("ConfigTemplatesJobAction/index.properties")) {
+            bundle.load(in);
+        }
+        return bundle;
     }
 
     // ---- State 1: nothing configured ----

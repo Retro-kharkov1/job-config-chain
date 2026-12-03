@@ -6,17 +6,24 @@ import io.jenkins.plugins.jobconfigchain.model.ConfigSetRole;
 import io.jenkins.plugins.jobconfigchain.model.ContentType;
 import io.jenkins.plugins.jobconfigchain.persistence.ConfigSetRepository;
 import org.junit.jupiter.api.BeforeEach;
+import org.kohsuke.stapler.bind.JavaScriptMethod;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.jvnet.hudson.test.JenkinsRule;
 import org.jvnet.hudson.test.junit.jupiter.WithJenkins;
 
 import java.io.IOException;
+import java.io.InputStream;
+import java.lang.reflect.Method;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Arrays;
 import java.util.List;
+import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -141,6 +148,78 @@ public class PageAssetsStructureTest {
                 assertFalse(read(p).contains("<st:include"), "page views must use the taglib: " + p);
             }
         }
+    }
+
+    // ---- BUG-01: every proxy.<name>( call in a page script resolves to a @JavaScriptMethod on its page ----
+
+    private static final Pattern PROXY_CALL = Pattern.compile("proxy\\.([A-Za-z]+)\\(");
+    private static final String COMMON_SCRIPT = PKG + "/" + ADJUNCTS + "ctsyncCommonScript.js";
+    private static final String JOB_SCRIPT = PKG + "/" + ADJUNCTS + "ctsyncJobScript.js";
+
+    private static String adjunctText(String path) throws IOException {
+        try (InputStream in = PageAssetsStructureTest.class.getClassLoader().getResourceAsStream(path)) {
+            return new String(in.readAllBytes(), StandardCharsets.UTF_8);
+        }
+    }
+
+    private static Set<String> proxyCallsIn(String script) {
+        return PROXY_CALL.matcher(script).results().map(m -> m.group(1)).collect(Collectors.toSet());
+    }
+
+    private static Set<String> javaScriptMethodNames(Class<?> pageClass) {
+        return Arrays.stream(pageClass.getMethods())
+                .filter(m -> m.isAnnotationPresent(JavaScriptMethod.class))
+                .map(PageAssetsStructureTest::exposedName)
+                .collect(Collectors.toSet());
+    }
+
+    private static String exposedName(Method method) {
+        String[] declared = method.getAnnotation(JavaScriptMethod.class).name();
+        return declared.length == 0 ? method.getName() : declared[0];
+    }
+
+    @Test
+    @Tag("current")
+    public void commonScript_everyProxyCallIsAJavaScriptMethodOnTheCommonPage() throws Exception {
+        Set<String> unresolved = proxyCallsIn(adjunctText(COMMON_SCRIPT));
+        unresolved.removeAll(javaScriptMethodNames(CommonConfigSetPage.class));
+
+        assertTrue(unresolved.isEmpty(), "proxy calls with no @JavaScriptMethod on CommonConfigSetPage: " + unresolved);
+    }
+
+    @Test
+    @Tag("current")
+    public void jobScript_everyProxyCallIsAJavaScriptMethodOnTheJobAction() throws Exception {
+        Set<String> unresolved = proxyCallsIn(adjunctText(JOB_SCRIPT));
+        unresolved.removeAll(javaScriptMethodNames(ConfigTemplatesJobAction.class));
+
+        assertTrue(unresolved.isEmpty(), "proxy calls with no @JavaScriptMethod on ConfigTemplatesJobAction: " + unresolved);
+    }
+
+    // ---- UI-09: addSecret and removeSecret update the page in place, never reload it ----
+
+    private static String functionBody(String script, String name) {
+        Matcher matcher = Pattern.compile("function " + name + "\\([^)]*\\) \\{[\\s\\S]*?\\n\\}").matcher(script);
+        assertTrue(matcher.find(), name + " must be defined in the page script");
+        return matcher.group();
+    }
+
+    private static void assertNoPageReloadIn(String script, String... functionNames) {
+        Arrays.stream(functionNames).forEach(name ->
+                assertFalse(functionBody(script, name).contains("location.reload"),
+                        name + " must update the page in place, not reload it"));
+    }
+
+    @Test
+    @Tag("current")
+    public void commonScript_addSecretAndRemoveSecret_doNotReloadThePage() throws Exception {
+        assertNoPageReloadIn(adjunctText(COMMON_SCRIPT), "addSecret", "removeSecret");
+    }
+
+    @Test
+    @Tag("current")
+    public void jobScript_addSecretAndRemoveSecret_doNotReloadThePage() throws Exception {
+        assertNoPageReloadIn(adjunctText(JOB_SCRIPT), "addSecret", "removeSecret");
     }
 
     private static String read(Path p) throws IOException {

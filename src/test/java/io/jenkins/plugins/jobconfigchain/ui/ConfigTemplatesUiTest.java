@@ -19,6 +19,7 @@ import io.jenkins.plugins.jobconfigchain.persistence.ConfigSetRepository;
 import net.sf.json.JSONObject;
 import org.jenkinsci.plugins.plaincredentials.impl.StringCredentialsImpl;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.jvnet.hudson.test.JenkinsRule;
 import org.jvnet.hudson.test.junit.jupiter.WithJenkins;
@@ -27,8 +28,11 @@ import javax.script.Compilable;
 import javax.script.ScriptEngine;
 import javax.script.ScriptEngineManager;
 import javax.script.ScriptException;
+import java.io.IOException;
+import java.io.InputStream;
 import java.net.URL;
 import java.util.ArrayList;
+import java.util.Properties;
 import java.util.List;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -180,6 +184,76 @@ public class ConfigTemplatesUiTest {
         wc.getOptions().setThrowExceptionOnFailingStatusCode(false);
         Page result = wc.getPage(wc.getContextPath() + "configChains/uitest152/common/");
         assertEquals(404, result.getWebResponse().getStatusCode(), "the old /common URL segment must plainly 404, not redirect or render a stub");
+    }
+
+    // ---- UI-27: the removed global per-(configKey, environment) route is gone ----
+
+    private static final String REMOVED_ENVIRONMENT = "prod";
+
+    @Test
+    @Tag("current")
+    public void removedGlobalEnvRoute_404sPlainly_noRedirect() throws Exception {
+        // Owner decision (UI-27): the global env admin screen and its routing are deleted, with no
+        // redirect; a request to the old /configChains/<key>/<environment>/ path is a plain 404.
+        seedCommon("uitest155", "{\"a\":1}", "seed");
+
+        JenkinsRule.WebClient wc = jenkins.createWebClient();
+        wc.getOptions().setThrowExceptionOnFailingStatusCode(false);
+        Page result = wc.getPage(wc.getContextPath() + "configChains/uitest155/" + REMOVED_ENVIRONMENT + "/");
+        assertEquals(404, result.getWebResponse().getStatusCode(), "the removed env route must plainly 404, not redirect or render");
+    }
+
+    // ---- UI-20: an empty table renders its empty-state text ----
+
+    @Test
+    @Tag("current")
+    public void commonPage_withNoSecretsBound_rendersTheNoSecretsEmptyState() throws Exception {
+        seedCommon("uitest158", "{\"a\":1}", "seed");
+
+        JenkinsRule.WebClient wc = jenkins.createWebClient();
+        wc.getOptions().setJavaScriptEnabled(false);
+        String html = wc.goTo("configChains/uitest158/").getWebResponse().getContentAsString();
+
+        assertTrue(html.contains("ctsync-empty-state-row"), "an empty secrets manifest must render the empty-state row");
+        assertTrue(html.contains(commonBundleText("emptyState.noSecrets")), "the empty-state row must carry the bundle's text");
+    }
+
+    private static String commonBundleText(String key) throws IOException {
+        Properties bundle = new Properties();
+        try (InputStream in = CommonConfigSetPage.class.getResourceAsStream("CommonConfigSetPage/index.properties")) {
+            bundle.load(in);
+        }
+        return bundle.getProperty(key);
+    }
+
+    // ---- BUG-01: Save and Save-and-Activate differ in the backend ----
+
+    @Test
+    @Tag("current")
+    public void commonSave_withoutActivate_appendsAVersionAndKeepsTheActiveOne() throws Exception {
+        seedCommon("uitest159", "{\"a\":1}", "v1");
+
+        new CommonConfigSetPage("uitest159", new ConfigSetRepository()).jsSave(savePayload("{\"a\":2}", "v2", false));
+
+        ConfigSet reloaded = new ConfigSetRepository().findCommon("uitest159");
+        assertEquals(2, reloaded.getVersions().size(), "Save must append the new version");
+        assertEquals(1, reloaded.getActiveVersionNumber(), "plain Save must leave the active version unchanged");
+    }
+
+    @Test
+    @Tag("current")
+    public void commonSave_withActivate_appendsAVersionAndMakesItActive() throws Exception {
+        seedCommon("uitest160", "{\"a\":1}", "v1");
+
+        new CommonConfigSetPage("uitest160", new ConfigSetRepository()).jsSave(savePayload("{\"a\":2}", "v2", true));
+
+        ConfigSet reloaded = new ConfigSetRepository().findCommon("uitest160");
+        assertEquals(2, reloaded.getVersions().size(), "Save and Activate must append the new version");
+        assertEquals(2, reloaded.getActiveVersionNumber(), "Save and Activate must make the new version active");
+    }
+
+    private static String savePayload(String content, String note, boolean activate) {
+        return new JSONObject().element("content", content).element("note", note).element("activate", activate).toString();
     }
 
     @Test
