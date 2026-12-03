@@ -2027,4 +2027,86 @@ public class ConfigChainSubstituteStepTest {
         assertFalse(jenkins.getLog(runB).contains("JOB-A-VERSION-PIN-SECRET-MUST-NEVER-LEAK-TO-JOB-B"),
                 "Job B's 'useBase: true' call must never resolve Job A's own pinned-version content");
     }
+
+    // ---- UI-42 AC-8 (deploy): a record written by a newer release is refused with a message ----
+
+    private static final String RECORD_CONTENT_MARKER = "SECRET-RECORD-CONTENT-MUST-NOT-LEAK";
+
+    /** Rewrites the Config Set's own (first) schemaVersion element on disk, as a newer release would have left it. */
+    private void makeCommonTooNew(String projectKey, int version) throws Exception {
+        java.nio.file.Path file = new java.io.File(new java.io.File(jenkins.jenkins.getRootDir(),
+                "config-template-sync"), projectKey + "--common.xml").toPath();
+        String xml = java.nio.file.Files.readString(file, java.nio.charset.StandardCharsets.UTF_8);
+        String element = "<schemaVersion>1</schemaVersion>";
+        assertTrue(xml.contains(element), xml);
+        java.nio.file.Files.writeString(file, xml.replaceFirst(element, "<schemaVersion>" + version
+                + "</schemaVersion>"), java.nio.charset.StandardCharsets.UTF_8);
+    }
+
+    private WorkflowRun runFailing(WorkflowJob job, String steps) throws Exception {
+        job.setDefinition(new CpsFlowDefinition(
+                "node {\n  writeFile file: 'app.json', text: 'x=#{a}#'\n  " + steps + "\n}", true));
+        return jenkins.assertBuildStatus(Result.FAILURE, job.scheduleBuild2(0));
+    }
+
+    private void assertRefusalMessage(WorkflowRun run, String key, String recordClassSimpleName) throws Exception {
+        String log = jenkins.getLog(run);
+        assertTrue(log.contains("[configTemplateSync]"), log);
+        assertTrue(log.contains(key), "the message names the record key: " + log);
+        assertTrue(log.contains(recordClassSimpleName), log);
+        assertTrue(log.contains("schemaVersion 2"), log);
+        assertTrue(log.contains("maximum supported schemaVersion 1"), log);
+        assertFalse(log.contains(RECORD_CONTENT_MARKER), "the message never carries record content");
+        assertFalse(log.contains("TooNewSchemaException"), "a message, not a stack trace: " + log);
+    }
+
+    @Test
+    @Tag("current")
+    public void substitute_againstATooNewBaseConfigSet_failsWithTheRefusalMessage_andACleanBaseDeploysAsBefore()
+            throws Exception {
+        seedCommon("sch-ok", "{\"a\":\"fromOk\"}");
+        seedCommon("sch-new", "{\"a\":\"" + RECORD_CONTENT_MARKER + "\"}");
+        makeCommonTooNew("sch-new", 2);
+
+        WorkflowJob refused = jenkins.createProject(WorkflowJob.class, "sch-refused");
+        attachJobPropertyDefaultChain(refused, "sch-new", "{}", null);
+        WorkflowRun refusedRun = runFailing(refused, "configChainSubstitute(file: 'app.json')");
+
+        WorkflowJob clean = jenkins.createProject(WorkflowJob.class, "sch-clean");
+        attachJobPropertyDefaultChain(clean, "sch-ok", "{}", null);
+        clean.setDefinition(new CpsFlowDefinition(
+                "node {\n  writeFile file: 'app.json', text: 'x=#{a}#'\n"
+                        + "  configChainSubstitute(file: 'app.json')\n"
+                        + "  echo \"CLEAN:${readFile('app.json')}\"\n}", true));
+        WorkflowRun cleanRun = jenkins.assertBuildStatus(Result.SUCCESS, clean.scheduleBuild2(0));
+
+        assertRefusalMessage(refusedRun, "sch-new--common", "ConfigSet");
+        jenkins.assertLogContains("CLEAN:x=fromOk", cleanRun);
+    }
+
+    @Test
+    @Tag("current")
+    public void substitute_againstATooNewJobOverride_failsWithTheRefusalMessage() throws Exception {
+        seedCommon("sch-ovr", "{\"a\":\"" + RECORD_CONTENT_MARKER + "\"}");
+        WorkflowJob job = jenkins.createProject(WorkflowJob.class, "sch-ovr-job");
+        JobConfigTemplateProperty property = attachJobPropertyDefaultChain(job, "sch-ovr", "{}", null);
+        property.markUnloadable(2);
+
+        WorkflowRun run = runFailing(job, "configChainSubstitute(file: 'app.json')");
+
+        assertRefusalMessage(run, "sch-ovr-job", "JobConfigTemplateProperty");
+    }
+
+    @Test
+    @Tag("current")
+    public void validate_againstATooNewBaseConfigSet_failsWithTheSameRefusalMessage() throws Exception {
+        seedCommon("sch-val", "{\"a\":\"" + RECORD_CONTENT_MARKER + "\"}");
+        makeCommonTooNew("sch-val", 2);
+        WorkflowJob job = jenkins.createProject(WorkflowJob.class, "sch-val-job");
+        attachJobPropertyDefaultChain(job, "sch-val", "{}", null);
+
+        WorkflowRun run = runFailing(job, "configChainValidate(file: 'app.json')");
+
+        assertRefusalMessage(run, "sch-val--common", "ConfigSet");
+    }
 }
