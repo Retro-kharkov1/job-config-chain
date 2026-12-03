@@ -124,6 +124,23 @@ async function computed(locator: Locator, props: string[]): Promise<Record<strin
   }, props);
 }
 
+// Adds one secret binding through the manifest form and waits until its row (the remove button carries the path) shows.
+async function addSecretRow(page: Page, path: string): Promise<void> {
+  await page.locator('#secretPath').fill(path);
+  await page.locator('#addSecretBtn').click();
+  await expect(page.locator(`#secretsManifestTbody [data-secret-path="${path}"]`), 'the added secret row appears').toBeVisible({
+    timeout: 10_000,
+  });
+}
+
+// Removes a binding added by addSecretRow, so a rerun starts from the same manifest.
+async function removeSecretRow(page: Page, path: string): Promise<void> {
+  await page.locator(`#secretsManifestTbody [data-secret-path="${path}"]`).click();
+  await expect(page.locator(`#secretsManifestTbody [data-secret-path="${path}"]`), 'the added secret row is removed').toHaveCount(0, {
+    timeout: 10_000,
+  });
+}
+
 test.describe('common Config Set page', () => {
   test('BUG-02 @current secrets manifest path input and credential select share one line, with even button padding', async ({ browser }) => {
     await checkPage(browser, 'BUG-02', SET_PATH, async (page) => {
@@ -136,16 +153,23 @@ test.describe('common Config Set page', () => {
       const credential = await rowOf(page.locator('#secretCredentialId'));
       expect(Math.abs(input.centre - credential.centre), 'path input and credential select share one line (centre)').toBeLessThanOrEqual(4);
       // The consistency asked for is between the buttons of the secrets manifest: every visible button carries the
-      // same computed padding values as the others.
-      const buttons = page.locator('#secretsManifestDetails button:visible');
-      const count = await buttons.count();
-      expect(count, 'secrets manifest has buttons').toBeGreaterThanOrEqual(1);
-      const paddings: string[] = [];
-      for (let i = 0; i < count; i++) {
-        const padding = await computed(buttons.nth(i), ['padding-top', 'padding-right', 'padding-bottom', 'padding-left']);
-        paddings.push(JSON.stringify(padding));
+      // same computed padding values as the others. A comparison needs two buttons, so one secret row is added first
+      // (the add button plus its remove button) and removed again after the check.
+      const secretPath = `cw3.padding.${Date.now()}`;
+      await addSecretRow(page, secretPath);
+      try {
+        const buttons = page.locator('#secretsManifestDetails button:visible');
+        const count = await buttons.count();
+        expect(count, 'secrets manifest has at least two buttons to compare').toBeGreaterThanOrEqual(2);
+        const paddings: string[] = [];
+        for (let i = 0; i < count; i++) {
+          const padding = await computed(buttons.nth(i), ['padding-top', 'padding-right', 'padding-bottom', 'padding-left']);
+          paddings.push(JSON.stringify(padding));
+        }
+        expect(new Set(paddings).size, `button padding equal across the buttons: ${paddings.join(' | ')}`).toBe(1);
+      } finally {
+        await removeSecretRow(page, secretPath);
       }
-      expect(new Set(paddings).size, `button padding equal across the buttons: ${paddings.join(' | ')}`).toBe(1);
     });
   });
 
