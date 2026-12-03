@@ -325,15 +325,26 @@ test.describe('job page', () => {
       const grips = page.locator('.ctsync-basechain-drag-handle');
       expect(await grips.count(), 'two base chain rows are needed to drag').toBeGreaterThanOrEqual(2);
       const rows = page.locator('tr', { has: page.locator('.ctsync-basechain-row-toggle') });
-      const rowsText = () => rows.allTextContents();
-      const before = await rowsText();
+      // Each row is keyed by its project select's selected value; the select's text lists every option.
+      const rowKeys = async (): Promise<string[]> => {
+        const keys: string[] = [];
+        const count = await rows.count();
+        for (let i = 0; i < count; i++) {
+          keys.push(await rows.nth(i).locator('select').first().inputValue());
+        }
+        return keys;
+      };
+      const before = await rowKeys();
+      // The mouse API takes viewport coordinates and does not scroll. At load the rows sit below the 800px
+      // viewport, so a press there lands on nothing and the grip never arms: centre the target row first.
+      await rows.nth(0).evaluate((row) => row.scrollIntoView({ block: 'center' }));
       const source = await rowOf(grips.nth(1));
       const target = await rowOf(rows.nth(0));
       await page.mouse.move(source.left + source.width / 2, source.centre);
       await page.mouse.down();
       await page.mouse.move(target.left + target.width / 2, target.centre, { steps: 10 });
       await page.mouse.up();
-      expect(await rowsText(), 'row order after the drag').not.toEqual(before);
+      expect(await rowKeys(), 'row order after the drag').not.toEqual(before);
     });
   });
 
