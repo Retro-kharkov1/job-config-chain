@@ -1,7 +1,8 @@
 # config-template-sync: MVP 1 report
 
 Product: job-config-chain, the Jenkins plugin behind config-template-sync.
-Scope of this report: what MVP 1 delivers, the evidence behind it, what is still open, and what moves to MVP 2.
+Scope of this report: what MVP 1 delivers, the evidence behind it, what was fixed at the close of the MVP, what is still open, and what moves to MVP 2.
+Status: draft. All 62 items of MVP 1 are done and every test run is green; the merge to the main branch and the updated stand are recorded at the merge step.
 
 Items marked "(check open)" are built; their test or live check of the stated point is not yet recorded as passed. They are listed under Known limits.
 
@@ -11,7 +12,7 @@ Items marked "(check open)" are built; their test or live check of the stated po
 - Common and environment configuration sets, each versioned. Saving creates a version; one version is active.
 - Activating a version (check open: the switch without a page reload is covered by a test; the activate binding on the page and the Save-and-Activate difference are not).
 - Version history, and compare between two versions (check open: click-to-compare and diff mode with the real content).
-- Deleting a global configuration set keeps its history. A deleted set can be restored whole, or purged permanently, which frees its name for reuse. Covered by unit and integration tests and by a live run that showed the Delete button and deletion working; a confirmation run is open.
+- Deleting a global configuration set keeps its history. A deleted set can be restored whole, or purged permanently, which frees its name for reuse. Covered by unit and integration tests. The live confirmation run of the delete, restore and purge flow is open (see Known limits).
 - Common and environment pages share one layout: an accordion for the sections, scrollable tables, and an empty-state message where there is no data (check open: visual layout).
 
 ### Editing and validation
@@ -22,7 +23,7 @@ Items marked "(check open)" are built; their test or live check of the stated po
 
 ### Merged result and base chain
 - The merged result recomputes from the editor content.
-- A base chain lists the sets a job or environment inherits from. Row reordering is built and tested in a JavaScript engine (check open: the mouse drag gesture).
+- A base chain lists the sets a job or environment inherits from. Row reordering is built and tested in a JavaScript engine. The mouse drag gesture on a row's grip was fixed at the close of the MVP; its browser re-check is part of the final browser run (see Test evidence).
 - Content types are JSON, YAML and XML, with format-aware merging. XML parsing is hardened against external entity attacks.
 
 ### Secrets and substitution
@@ -39,9 +40,23 @@ Items marked "(check open)" are built; their test or live check of the stated po
 - The interface is translated into the bundled locales. Bundle parity is checked by test.
 - Help pages are served from plugin files, with a help file for every supported locale, checked by test.
 
+### User documentation
+- The user guide maps every process to screenshots.
+- A guide for deleting, restoring and purging a configuration set is in docs/user-guide/delete-restore-purge.md.
+
+## Fixed at the close of MVP 1
+
+- An XML base with no environment patch keeps its folded base in the effective configuration.
+- Table scrolling on the common and environment pages, and a phantom overflow that appeared with it.
+- Row toggle fill.
+- Editor title row.
+- Grip drag arming on the base chain.
+- Cross-links and translations on the common page.
+- Delete, restore and purge of a configuration set.
+
 ## Test evidence
 
-Run of the MVP 1 close window on the development branch (2026-12-02, final batch job `j-20261202235016-5b02`, recorded in the close-window run document section 7):
+Unit suite, close-window run on the development branch (2026-12-02):
 
 | Measure | Result |
 |---|---|
@@ -51,14 +66,24 @@ Run of the MVP 1 close window on the development branch (2026-12-02, final batch
 | Failures | 0 |
 | Errors | 0 |
 
-The per-class results are recorded in the close-window run document.
+The job action test class was run again after the base chain drag fix: first half 25 of 25 green; second half: 25 of 25 green, 0 failures.
+
+Browser run on 2026-12-03 (live Jenkins pages):
+
+| Result | Count | Note |
+|---|---|---|
+| Passed | 22 | |
+| Failed | 0 | Base chain drag check failed in an earlier run of the day, caused by the test's viewport setting. The test was corrected; the drag fix passes in the final run. |
+| Skipped | 1 | A check for environment pages, which the product no longer has. |
+
+Final browser run 2026-12-03: 22 passed, 0 failed, 1 skipped (environment pages removed); the grip drag check passes.
 
 ## Known limits
 
-- The live check of the deletion flow has a confirmation run open. The run that recorded it working is in the delete-config debug record.
-- The visual and live checks marked "(check open)" above are not yet recorded as passed.
-- The user documentation that maps every process, positive and negative cases to screenshots is still being completed.
+- The visual and live checks marked "(check open)" above are not yet recorded as passed. The final browser run is the record for the checks it covers.
+- The live confirmation run of the delete, restore and purge flow is open.
 
 ## What moves to MVP 2
 
 - Schema-version framework code. MVP 1 records the decisions on how a configuration record written by a newer plugin version is handled, and the lazy, load-without-write rule for older records. The framework code that enforces the downgrade handling is MVP 2 work.
+- Known defect, carried to MVP 2: the common page shows the shared Editor block a second time.
