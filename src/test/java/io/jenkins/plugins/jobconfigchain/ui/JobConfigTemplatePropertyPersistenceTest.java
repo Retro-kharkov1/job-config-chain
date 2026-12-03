@@ -6,6 +6,9 @@ import org.jenkinsci.plugins.workflow.job.WorkflowJob;
 import net.sf.json.JSONObject;
 import org.kohsuke.stapler.StaplerRequest2;
 import hudson.model.JobPropertyDescriptor;
+import io.jenkins.plugins.jobconfigchain.model.SchemaVersioning;
+import io.jenkins.plugins.jobconfigchain.model.TooNewSchemaException;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.jvnet.hudson.test.JenkinsRule;
 import org.jvnet.hudson.test.junit.jupiter.WithJenkins;
@@ -15,9 +18,11 @@ import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
@@ -28,6 +33,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * descriptor itself stays applicable so Configure-&gt;Save keeps the property).
  */
 @WithJenkins
+@Tag("current")
 public class JobConfigTemplatePropertyPersistenceTest {
 
     @Test
@@ -125,6 +131,95 @@ public class JobConfigTemplatePropertyPersistenceTest {
         boolean present = descriptors.stream()
                 .anyMatch(JobConfigTemplateProperty.DescriptorImpl.class::isInstance);
         assertFalse(present, "JobConfigTemplateProperty's descriptor must not be rendered on the Configure page");
+    }
+
+    private static final String VERSION_ELEMENT = "<schemaVersion>1</schemaVersion>";
+
+    private WorkflowJob savedJobWithOneVersion(JenkinsRule jenkins, String name) throws Exception {
+        WorkflowJob project = jenkins.createProject(WorkflowJob.class, name);
+        JobConfigTemplateProperty property = new JobConfigTemplateProperty();
+        int v1 = property.addVersion("{\"a\":1}", "first version", "alice", 1L, Collections.emptyList(), "JSON");
+        property.activate(v1);
+        project.addProperty(property);
+        project.save();
+        return project;
+    }
+
+    private static void rewriteConfigXml(WorkflowJob project, java.util.function.UnaryOperator<String> edit)
+            throws Exception {
+        java.nio.file.Path file = project.getConfigFile().getFile().toPath();
+        String xml = java.nio.file.Files.readString(file, java.nio.charset.StandardCharsets.UTF_8);
+        String edited = edit.apply(xml);
+        assertNotEquals(xml, edited, "the fixture must really differ from what the current code wrote");
+        java.nio.file.Files.writeString(file, edited, java.nio.charset.StandardCharsets.UTF_8);
+    }
+
+    // UI-42 AC-1: a new property carries the current schema version and writes it into config.xml.
+    @Test
+    @Tag("current")
+    public void newProperty_carriesSchemaVersionOne_andConfigXmlHoldsTheElement(JenkinsRule jenkins) throws Exception {
+        assertEquals(1, new JobConfigTemplateProperty().getSchemaVersion());
+
+        WorkflowJob project = savedJobWithOneVersion(jenkins, "schema-v1-written");
+
+        assertTrue(project.getConfigFile().asString().contains(VERSION_ELEMENT));
+    }
+
+    // UI-42 AC-2 and P3: a config.xml written before versioning (no element anywhere) still loads, in memory at version 1.
+    @Test
+    @Tag("current")
+    public void configXmlWithoutSchemaVersion_loadsWithItsDataAtVersionOne(JenkinsRule jenkins) throws Exception {
+        WorkflowJob project = savedJobWithOneVersion(jenkins, "schema-v0-loaded");
+        rewriteConfigXml(project, xml -> xml.replaceAll("\\s*" + VERSION_ELEMENT, ""));
+        assertTrue(!project.getConfigFile().asString().contains("schemaVersion"));
+
+        jenkins.jenkins.reload();
+
+        JobConfigTemplateProperty loaded = jenkins.jenkins.getItemByFullName("schema-v0-loaded", WorkflowJob.class)
+                .getProperty(JobConfigTemplateProperty.class);
+        assertNotNull(loaded, "the property must load from a config.xml without the element (P3)");
+        assertEquals(1, loaded.getSchemaVersion());
+        assertEquals(1, loaded.getVersion(1).getSchemaVersion());
+        assertEquals("{\"a\":1}", loaded.getVersion(1).getContentJson());
+        assertEquals(1, loaded.getActiveVersionNumber());
+        assertNull(loaded.getUnloadableFoundVersion());
+    }
+
+    // UI-42 AC-9: a config.xml already at version 1 is not migrated (the backfill is skipped).
+    @Test
+    @Tag("current")
+    public void configXmlAtVersionOne_isNotMigrated(JenkinsRule jenkins) throws Exception {
+        WorkflowJob project = savedJobWithOneVersion(jenkins, "schema-v1-not-migrated");
+        rewriteConfigXml(project, xml -> xml.replaceAll("(?s)\\s*<baseChain\\b[^>]*/>|\\s*<baseChain\\b[^>]*>.*?</baseChain>", ""));
+
+        jenkins.jenkins.reload();
+
+        JobConfigTemplateProperty loaded = jenkins.jenkins.getItemByFullName("schema-v1-not-migrated", WorkflowJob.class)
+                .getProperty(JobConfigTemplateProperty.class);
+        assertNull(loaded.getVersion(1).getBaseChain(), "the 0-to-1 backfill must not run when the version is 1");
+    }
+
+    // UI-42 AC-12 (property): a too-new or negative stored version is marked, never migrated, and refused at the boundary.
+    @Test
+    @Tag("current")
+    public void configXmlWithTooNewOrNegativeVersion_isMarkedAndRefusedAtTheBoundary(JenkinsRule jenkins) throws Exception {
+        for (int stored : new int[] {2, -1}) {
+            String name = "schema-bad-" + (stored < 0 ? "neg" : "new");
+            WorkflowJob project = savedJobWithOneVersion(jenkins, name);
+            rewriteConfigXml(project, xml -> xml.replaceFirst(VERSION_ELEMENT, "<schemaVersion>" + stored + "</schemaVersion>"));
+
+            jenkins.jenkins.reload();
+
+            JobConfigTemplateProperty loaded = jenkins.jenkins.getItemByFullName(name, WorkflowJob.class)
+                    .getProperty(JobConfigTemplateProperty.class);
+            assertNotNull(loaded);
+            assertEquals(stored, loaded.getSchemaVersion());
+            assertEquals(Integer.valueOf(stored), loaded.getUnloadableFoundVersion());
+            TooNewSchemaException e = assertThrows(TooNewSchemaException.class,
+                    () -> SchemaVersioning.requireLoadable(loaded, name));
+            assertEquals(stored, e.getFoundVersion());
+            assertEquals(name, e.getStorageKey());
+        }
     }
 
     @Test
