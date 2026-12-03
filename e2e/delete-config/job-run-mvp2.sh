@@ -17,6 +17,7 @@ log() { echo "$(date -u +%H:%M:%SZ) ==> $*"; }
 case "${PART}" in
   a) export E2E_SPEC="delete-config.spec.ts" ;;
   b) export E2E_SPEC="ui-close-window.spec.ts -g 'common Config Set page'"; export STACK_REUSE=1 ;;
+  b33) export E2E_SPEC="ui-close-window.spec.ts -g 'BUG-02 @current'"; export STACK_REUSE=1 ;;
   c) export E2E_SPEC="ui-close-window.spec.ts -g 'env page|job page|root list and Jenkins shell'"; export STACK_REUSE=1 ;;
   *) echo "unknown part ${PART}"; exit 2 ;;
 esac

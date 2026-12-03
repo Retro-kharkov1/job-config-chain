@@ -141,6 +141,15 @@ async function removeSecretRow(page: Page, path: string): Promise<void> {
   });
 }
 
+// A cold Jenkins needs about 50 s for the first request and the first Monaco load; seeding in the first test would
+// spend its 60 s budget, so it runs here under its own timeout.
+const SEED_TIMEOUT_MS = 180_000;
+
+test.beforeAll(async ({ browser }) => {
+  test.setTimeout(SEED_TIMEOUT_MS);
+  await ensureSeeded(browser);
+});
+
 test.describe('common Config Set page', () => {
   test('BUG-02 @current secrets manifest path input and credential select share one line, with even button padding', async ({ browser }) => {
     await checkPage(browser, 'BUG-02', SET_PATH, async (page) => {
