@@ -734,16 +734,13 @@ function removeSecret(path) {
   });
 }
 
-// Phantom-scroll reconciliation (owner report, 2026-09-11): every .ctsync-scroll-table wrap
-// measures scrollHeight exactly 2px above clientHeight even for a single/near-empty row —
-// a Chromium measurement artifact, not real overflow. Force overflow-y:hidden whenever the
-// "overflow" is below a small tolerance so the phantom 2px never paints a scrollbar; genuine
-// overflow is many tens/hundreds of px once rows exist, so a 4px tolerance carries no risk of
-// masking it. Shared verbatim across every host file that owns a .ctsync-scroll-table wrapper.
+// Phantom-scroll reconciliation is retired (BUG-16, BUG-17, BUG-18, 2026-12-03). It used to write an
+// inline overflow-y:hidden whenever the measured overflow was 4px or less, taken once at render time;
+// rows added after that measurement were clipped with no scrollbar. The .ctsync-scroll-table class
+// (ctsyncSharedStyle.css) owns overflow-y:auto and the 50vh cap, so the wrap scrolls by its own rules.
+// The function stays as a no-op so existing call sites remain valid; it never writes a style.
 function reconcilePhantomScroll(wrapEl) {
-  if (!wrapEl) { return; }
-  var realOverflow = wrapEl.scrollHeight - wrapEl.clientHeight;
-  wrapEl.style.overflowY = (realOverflow > 4) ? 'auto' : 'hidden';
+  return wrapEl;
 }
 
 function buildEmptyStateRow(colspan, message) {

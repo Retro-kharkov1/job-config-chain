@@ -115,10 +115,11 @@ function purgeDeleted(projectKey) {
   });
 }
 
+// Phantom-scroll reconciliation is retired (BUG-16, BUG-17, BUG-18, 2026-12-03): no inline overflow-y.
+// The .ctsync-scroll-table class (ctsyncSharedStyle.css) owns overflow-y:auto and the 50vh cap.
+// Kept as a no-op so existing call sites remain valid; it never writes a style.
 function reconcilePhantomScroll(wrapEl) {
-  if (!wrapEl) { return; }
-  var realOverflow = wrapEl.scrollHeight - wrapEl.clientHeight;
-  wrapEl.style.overflowY = (realOverflow > 4) ? 'auto' : 'hidden';
+  return wrapEl;
 }
 
 function reconcilePhantomScrollSoon(wrapEl) {
