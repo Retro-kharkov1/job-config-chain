@@ -550,7 +550,7 @@ function switchToEditMode() {
   generateMode = false;
   clearHistorySelection();
   document.getElementById('modeEditBtn').className = 'jenkins-button jenkins-button--primary';
-  document.getElementById('modeGenerateBtn').className = 'jenkins-button';
+  document.getElementById('generateTemplateBtn').className = 'jenkins-button';
   ctsyncSetHidden(document.getElementById('compareBanner'), true);
   ctsyncSetHidden(document.getElementById('generateBanner'), true);
   ctsyncSetHidden(document.getElementById('generateCopyRow'), true);
@@ -600,7 +600,7 @@ function enterCompareMode(version, versionContent) {
   lastComparedVersionContent = versionContent;
   highlightSelectedHistoryRow(version);
   document.getElementById('modeEditBtn').className = 'jenkins-button';
-  document.getElementById('modeGenerateBtn').className = 'jenkins-button';
+  document.getElementById('generateTemplateBtn').className = 'jenkins-button';
   document.getElementById('compareBannerText').textContent =
       __commonSeedData.jsComparing.replace('{0}', String(version));
   ctsyncSetHidden(document.getElementById('compareBanner'), false);
@@ -662,7 +662,7 @@ function switchToGenerateMode() {
     generateMode = true;
     clearHistorySelection();
     document.getElementById('modeEditBtn').className = 'jenkins-button';
-    document.getElementById('modeGenerateBtn').className = 'jenkins-button jenkins-button--primary';
+    document.getElementById('generateTemplateBtn').className = 'jenkins-button jenkins-button--primary';
     ctsyncSetHidden(document.getElementById('compareBanner'), true);
     ctsyncSetHidden(document.getElementById('generateBanner'), false);
     ctsyncSetHidden(document.getElementById('generateCopyRow'), false);
@@ -781,7 +781,7 @@ function reconcilePhantomScrollSoon(wrapEl) {
   on('deleteConfigSetBtn', 'click', deleteConfigSetClicked);
   on('addSecretBtn', 'click', addSecret);
   on('modeEditBtn', 'click', switchToEditMode);
-  on('modeGenerateBtn', 'click', switchToGenerateMode);
+  on('generateTemplateBtn', 'click', switchToGenerateMode);
   on('loadComparedBtn', 'click', loadComparedIntoEditor);
   on('backToEditingBtn', 'click', switchToEditMode);
   on('copyTemplateBtn', 'click', copyGeneratedTemplate);

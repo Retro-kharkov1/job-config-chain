@@ -21,9 +21,30 @@
   inline handlers.
 -->
 <j:jelly xmlns:j="jelly:core" xmlns:st="jelly:stapler" xmlns:f="/lib/form" xmlns:l="/lib/layout">
+  <!-- BUG-30 (2026-12-03): one Editor block for both hosts. The default (merge) variant is the job
+       page's three-pane layout; single="true" is the common Config Set page's one-Monaco-box layout.
+       Title row, Generate Template button, generate banner, change note and Save row are shared;
+       only the body between them differs. The common page passes its own already-localized texts
+       (generateTitle, generateBannerText, helpUrl) because they differ from the job page's wording and
+       a new key here would need all 34 locale files. -->
+  <j:set var="isSingle" value="${attrs.single == 'true'}"/>
   <j:choose>
-    <j:when test="${it.ownScopeLabel == 'job'}"><j:set var="scopeNoun" value="${%scope.job}"/></j:when>
-    <j:otherwise><j:set var="scopeNoun" value="${%scope.layer}"/></j:otherwise>
+    <j:when test="${isSingle}">
+      <j:set var="generateTitle" value="${attrs.generateTitle}"/>
+      <j:set var="generateBannerText" value="${attrs.generateBannerText}"/>
+      <j:set var="editorHelpUrl" value="${attrs.helpUrl}"/>
+      <j:set var="editorHelpFeature" value="${%editor.heading}"/>
+    </j:when>
+    <j:otherwise>
+      <j:choose>
+        <j:when test="${it.ownScopeLabel == 'job'}"><j:set var="scopeNoun" value="${%scope.job}"/></j:when>
+        <j:otherwise><j:set var="scopeNoun" value="${%scope.layer}"/></j:otherwise>
+      </j:choose>
+      <j:set var="generateTitle" value="${%generateTemplate.title(scopeNoun)}"/>
+      <j:set var="generateBannerText" value="${%generateBanner.text(scopeNoun)}"/>
+      <j:set var="editorHelpUrl" value="/plugin/job-config-chain/help/help-generateTemplate.html"/>
+      <j:set var="editorHelpFeature" value="${%generateTemplate.label}"/>
+    </j:otherwise>
   </j:choose>
   <div id="editorDetails">
   <!-- Header row (owner report, 2026-09-14): f:section's own title markup (lib/form/section.jelly,
@@ -48,21 +69,100 @@
            hosts purely so this button's Jelly-visible contract stays mirrored across
            ConfigTemplatesJobAction/EnvConfigSetPage. -->
       <div class="ctsync-btn-row ctsync-btn-row--flush">
-        <button type="button" id="generateTemplateBtn" class="jenkins-button"
-               title="${%generateTemplate.title(scopeNoun)}"
-               ><l:icon src="symbol-document-text" class="icon-sm"/> ${%generateTemplate.label}</button>
-        <button type="button" id="backTo3PanelBtn" class="jenkins-button ctsync-hidden"
-               title="${%backTo3Panel.title}"
-               ><l:icon src="symbol-arrow-left" class="icon-sm"/> ${%backTo3Panel.label}</button>
-        <f:helpLink url="/plugin/job-config-chain/help/help-generateTemplate.html" featureName="${%generateTemplate.label}"/>
+        <j:if test="${isSingle}">
+          <button type="button" id="modeEditBtn"
+                 class="jenkins-button jenkins-button--primary" title="${%modeEdit.title}"
+                 ><l:icon src="symbol-edit" class="icon-sm"/> ${%modeEdit.label}</button>
+        </j:if>
+        <j:choose>
+          <!-- Single variant only: the common page can template only from an ACTIVE version, so the
+               button is disabled until one exists (today's common-page behaviour). -->
+          <j:when test="${isSingle and !it.templateAvailable}">
+            <button type="button" id="generateTemplateBtn" class="jenkins-button" disabled="disabled"
+                   title="${%generateTemplate.disabledTitle}"
+                   ><l:icon src="symbol-document-text" class="icon-sm"/> ${%generateTemplate.label}</button>
+          </j:when>
+          <j:otherwise>
+            <button type="button" id="generateTemplateBtn" class="jenkins-button"
+                   title="${generateTitle}"
+                   ><l:icon src="symbol-document-text" class="icon-sm"/> ${%generateTemplate.label}</button>
+          </j:otherwise>
+        </j:choose>
+        <j:if test="${!isSingle}">
+          <button type="button" id="backTo3PanelBtn" class="jenkins-button ctsync-hidden"
+                 title="${%backTo3Panel.title}"
+                 ><l:icon src="symbol-arrow-left" class="icon-sm"/> ${%backTo3Panel.label}</button>
+        </j:if>
+        <f:helpLink url="${editorHelpUrl}" featureName="${editorHelpFeature}"/>
       </div>
     </div>
     <f:helpArea/>
 
     <div id="generateBanner" class="jenkins-alert jenkins-alert-info ctsync-hidden">
-      ${%generateBanner.text(scopeNoun)}
+      ${generateBannerText}
     </div>
 
+    <j:choose>
+    <j:when test="${isSingle}">
+      <!-- Content-type picker: visible from the start here (the common page owns the type choice), locked
+           once a first version exists; see multi-format-content.md "Content type model". -->
+      <div class="ctsync-content-type-row" id="contentTypeRow">
+        <span class="help-sibling ctsync-help-row">
+          <label class="ctsync-content-type-label">${%contentType.label}</label>
+          <f:helpLink url="/plugin/job-config-chain/help/help-contentType.html" featureName="${%contentType.label}"/>
+        </span>
+        <j:choose>
+          <j:when test="${it.contentTypeLocked}">
+            <span class="ctsync-icon-text" id="contentTypeLockedDisplay">${it.contentTypeValue}<l:icon src="symbol-lock-closed" class="icon-sm"/> ${%contentType.locked}</span>
+          </j:when>
+          <j:otherwise>
+            <j:set var="preselectedContentType" value="${it.preselectedContentTypeValue}"/>
+            <span id="contentTypeUnlockedGroup">
+              <span class="ctsync-content-type-hint"><l:icon src="symbol-information-circle" class="icon-sm"/> ${%contentType.chooseOnceHelp}</span>
+              <label class="ctsync-radio-label">
+                <j:choose>
+                  <j:when test="${preselectedContentType == 'JSON'}"><input type="radio" name="contentTypeRadio" value="JSON" checked="checked"/></j:when>
+                  <j:otherwise><input type="radio" name="contentTypeRadio" value="JSON"/></j:otherwise>
+                </j:choose>
+                JSON</label>
+              <label class="ctsync-radio-label">
+                <j:choose>
+                  <j:when test="${preselectedContentType == 'XML'}"><input type="radio" name="contentTypeRadio" value="XML" checked="checked"/></j:when>
+                  <j:otherwise><input type="radio" name="contentTypeRadio" value="XML"/></j:otherwise>
+                </j:choose>
+                XML</label>
+              <label class="ctsync-radio-label">
+                <j:choose>
+                  <j:when test="${preselectedContentType == 'YAML'}"><input type="radio" name="contentTypeRadio" value="YAML" checked="checked"/></j:when>
+                  <j:otherwise><input type="radio" name="contentTypeRadio" value="YAML"/></j:otherwise>
+                </j:choose>
+                YAML</label>
+            </span>
+          </j:otherwise>
+        </j:choose>
+        <span id="checkingIndicator" class="ctsync-muted ctsync-icon-text ctsync-hidden"><l:icon src="symbol-hourglass" class="icon-sm"/> ${%checking.yaml}</span>
+        <f:helpArea/>
+      </div>
+
+      <div id="compareBanner" class="jenkins-alert jenkins-alert-info ctsync-banner-row ctsync-hidden">
+        <span id="compareBannerText"/>
+        <span>
+          <button type="button" id="loadComparedBtn" class="jenkins-button jenkins-button--primary"
+                 title="${%loadIntoEditor.title}"
+                 >${%loadIntoEditor.label}</button>
+          <button type="button" id="backToEditingBtn" class="jenkins-button"
+                 title="${%backToEditing.title}"
+                 >${%backToEditing.label}</button>
+        </span>
+      </div>
+      <div id="monacoEditor" class="ctsync-editor-frame ctsync-editor-frame--tall ctsync-spaced"/>
+      <div id="generateCopyRow" class="ctsync-btn-row ctsync-spaced ctsync-hidden">
+        <button type="button" id="copyTemplateBtn" class="jenkins-button"
+                title="${%copyTemplate.title}"
+                ><l:icon src="symbol-duplicate" class="icon-sm"/> ${%copyTemplate.label}</button>
+      </div>
+    </j:when>
+    <j:otherwise>
     <div id="generatedTemplatePanel" class="ctsync-generated-panel ctsync-hidden">
       <h3>${%generated.heading}</h3>
       <div id="generatedTemplateEditor" class="ctsync-editor-frame ctsync-editor-frame--tall"/>
@@ -176,12 +276,21 @@
         </div>
       </div>
     </div>
+    </j:otherwise>
+    </j:choose>
 
     <f:entry title="${%changeNote.entryTitle}"
                  help="/plugin/job-config-chain/help/help-changeNote.html">
       <input class="jenkins-input" type="text" id="noteField" required="required"/>
     </f:entry>
-    <input type="hidden" id="baseChainField" value=""/>
+    <j:choose>
+      <j:when test="${isSingle}">
+        <input type="hidden" id="contentTypeField" value="${it.preselectedContentTypeValue}"/>
+      </j:when>
+      <j:otherwise>
+        <input type="hidden" id="baseChainField" value=""/>
+      </j:otherwise>
+    </j:choose>
 
     <div class="ctsync-btn-row">
       <button type="button" id="saveBtn" class="jenkins-button jenkins-button--primary"
@@ -189,8 +298,10 @@
       <button type="button" id="saveActivateBtn"
               class="jenkins-button"
               title="${%saveActivate.title}">${%saveActivate.label}</button>
-      <button type="button" id="discardAllBtn" class="jenkins-button jenkins-button--destructive"
-              title="${%discardAll.title}">${%discardAll.label}</button>
+      <j:if test="${!isSingle}">
+        <button type="button" id="discardAllBtn" class="jenkins-button jenkins-button--destructive"
+                title="${%discardAll.title}">${%discardAll.label}</button>
+      </j:if>
     </div>
   </section>
   </div>

@@ -95,7 +95,7 @@
           <!-- Never the "does not exist yet - Save creates it" notice below: a deleted Config Set
                rendering as a blank new one is exactly the invitation to clobber an archive that
                reserving the name exists to prevent. -->
-          <div class="jenkins-alert jenkins-alert-warning">
+          <div id="deletedSetBanner" class="jenkins-alert jenkins-alert-warning">
             ${%deletedState.banner(it.deletion.deletedBy)}
             <span class="ctsync-created-cell" data-epoch="${it.deletion.deletedAtEpochMillis}"
                   >${it.deletion.deletedAtEpochMillis}</span>
@@ -263,152 +263,12 @@
       </f:section>
       </div>
 
-      <div id="editorDetails">
-      <section class="jenkins-section">
-        <!-- Title row (UI-24, 2026-12-03): the Editor title sits left and the mode buttons right on ONE
-             flex row (space-between), the same markup as the shared lib/jobconfigchain/editorBlock.jelly
-             that the job Config Chains page renders. f:section puts its title in its own sibling div, so it
-             cannot share a line with a button row; this block reproduces f:section's markup by hand, so the
-             title and the buttons can share one row. Element ids (modeEditBtn, modeGenerateBtn) are unchanged. -->
-        <div class="jenkins-section__title ctsync-section-title-row help-sibling">
-          <span>${%editor.heading}</span>
-          <div class="ctsync-btn-row ctsync-btn-row--flush">
-            <button type="button" id="modeEditBtn"
-                   class="jenkins-button jenkins-button--primary" title="${%modeEdit.title}"
-                   ><l:icon src="symbol-edit" class="icon-sm"/> ${%modeEdit.label}</button>
-            <j:choose>
-              <j:when test="${it.templateAvailable}">
-                <button type="button" id="modeGenerateBtn"
-                       class="jenkins-button" title="${%generateTemplate.title}"
-                       ><l:icon src="symbol-document-text" class="icon-sm"/> ${%generateTemplate.label}</button>
-              </j:when>
-              <j:otherwise>
-                <button type="button" id="modeGenerateBtn"
-                       class="jenkins-button" disabled="disabled"
-                       title="${%generateTemplate.disabledTitle}"><l:icon src="symbol-document-text" class="icon-sm"/> ${%generateTemplate.label}</button>
-              </j:otherwise>
-            </j:choose>
-            <f:helpLink url="/plugin/job-config-chain/help/help-commonEditor.html" featureName="${%editor.heading}"/>
-          </div>
-        </div>
-        <f:helpArea/>
-
-        <!-- Content-type picker (see multi-format-content.md's "Content type model" section) — its own row directly below the mode-toggle row and
-             directly above the Monaco box, per the wireframe. Enabled only while this Config Set does
-             not exist yet (it.exists == false); becomes a disabled/read-only display of the committed
-             value the moment a first version exists. CSP migration: per-radio onclick removed — a
-             single index.js listener on input[name=contentTypeRadio] (any of these three) reads
-             this.value, exactly mirroring the three separate handlers it replaces. -->
-        <div class="ctsync-content-type-row" id="contentTypeRow">
-          <span class="help-sibling ctsync-help-row">
-          <label class="ctsync-content-type-label">${%contentType.label}</label>
-          <f:helpLink url="/plugin/job-config-chain/help/help-contentType.html" featureName="${%contentType.label}"/>
-        </span>
-          <j:choose>
-            <j:when test="${it.contentTypeLocked}">
-              <span class="ctsync-icon-text" id="contentTypeLockedDisplay">${it.contentTypeValue}<l:icon src="symbol-lock-closed" class="icon-sm"/> ${%contentType.locked}</span>
-            </j:when>
-            <j:otherwise>
-              <!-- Pre-selects whichever radio matches getPreselectedContentTypeValue() (see
-                   multi-format-content.md's "'Choose content type at creation' moved earlier in the
-                   flow" section)
-                   (normally JSON by default, or the type carried over from the root list page's own
-                   picker via ?contentType=...) instead of always hard-defaulting to JSON. Written as
-                   an explicit j:choose per radio (rather than a computed "checked" attribute value)
-                   to avoid relying on Jelly's boolean-attribute-omission behavior for a plain HTML
-                   &lt;input&gt; element, matching this file's own existing j:choose/j:when convention
-                   (see the Activate-button branch above). -->
-              <j:set var="preselectedContentType" value="${it.preselectedContentTypeValue}"/>
-              <span id="contentTypeUnlockedGroup">
-                <!-- Hint-before-radios order (owner-directed consistency pass, 2026-09-04): the
-                     root list page's own New Config Set picker was redesigned to read
-                     label -> hint -> radios (a decision reached first, then reused here) instead
-                     of radios -> trailing hint, since a trailing hint reads as a squeezed-in
-                     afterthought rather than something read before making the choice. -->
-                <span class="ctsync-content-type-hint"><l:icon src="symbol-information-circle" class="icon-sm"/> ${%contentType.chooseOnceHelp}</span>
-                <label class="ctsync-radio-label">
-                  <j:choose>
-                    <j:when test="${preselectedContentType == 'JSON'}">
-                      <input type="radio" name="contentTypeRadio" value="JSON" checked="checked"/>
-                    </j:when>
-                    <j:otherwise>
-                      <input type="radio" name="contentTypeRadio" value="JSON"/>
-                    </j:otherwise>
-                  </j:choose>
-                  JSON</label>
-                <label class="ctsync-radio-label">
-                  <j:choose>
-                    <j:when test="${preselectedContentType == 'XML'}">
-                      <input type="radio" name="contentTypeRadio" value="XML" checked="checked"/>
-                    </j:when>
-                    <j:otherwise>
-                      <input type="radio" name="contentTypeRadio" value="XML"/>
-                    </j:otherwise>
-                  </j:choose>
-                  XML</label>
-                <label class="ctsync-radio-label">
-                  <j:choose>
-                    <j:when test="${preselectedContentType == 'YAML'}">
-                      <input type="radio" name="contentTypeRadio" value="YAML" checked="checked"/>
-                    </j:when>
-                    <j:otherwise>
-                      <input type="radio" name="contentTypeRadio" value="YAML"/>
-                    </j:otherwise>
-                  </j:choose>
-                  YAML</label>
-              </span>
-            </j:otherwise>
-          </j:choose>
-          <span id="checkingIndicator" class="ctsync-muted ctsync-icon-text ctsync-hidden"><l:icon src="symbol-hourglass" class="icon-sm"/> ${%checking.yaml}</span>
-          <f:helpArea/>
-        </div>
-
-        <div id="compareBanner" class="jenkins-alert jenkins-alert-info ctsync-banner-row ctsync-hidden">
-          <span id="compareBannerText"/>
-          <span>
-            <button type="button" id="loadComparedBtn" class="jenkins-button jenkins-button--primary"
-                   title="${%loadIntoEditor.title}"
-                   >${%loadIntoEditor.label}</button>
-            <button type="button" id="backToEditingBtn" class="jenkins-button"
-                   title="${%backToEditing.title}"
-                   >${%backToEditing.label}</button>
-          </span>
-        </div>
-        <div id="generateBanner" class="jenkins-alert jenkins-alert-info ctsync-hidden">
-          ${%generateBanner.text}
-        </div>
-        <div id="monacoEditor" class="ctsync-editor-frame ctsync-editor-frame--tall ctsync-spaced"/>
-        <div id="generateCopyRow" class="ctsync-btn-row ctsync-spaced ctsync-hidden">
-          <button type="button" id="copyTemplateBtn" class="jenkins-button"
-                  title="${%copyTemplate.title}"
-                  ><l:icon src="symbol-duplicate" class="icon-sm"/> ${%copyTemplate.label}</button>
-        </div>
-
-        <!-- No longer a &lt;form&gt; (2026-09-02 in-place-update pass): Save/Save &amp; Activate now
-             call proxy.save(...) directly from saveClicked() below — content comes straight from the
-             live Monaco editor, never a hidden textarea; there is no native submit to prepare. The
-             note input and contentType field remain plain elements JS reads by id.
-             Spacing fix (owner report, 2026-09-11): margin-bottom above (on #monacoEditor and
-             #generateCopyRow, whichever is visible) creates breathing room before this field
-             instead of it sitting flush against the coding block. -->
-        <f:entry title="${%changeNote.entryTitle}"
-                 help="/plugin/job-config-chain/help/help-changeNote.html">
-          <input class="jenkins-input" type="text" id="noteField" required="required"/>
-        </f:entry>
-        <input type="hidden" id="contentTypeField" value="${it.preselectedContentTypeValue}"/>
-
-        <!-- Bottom-of-form position (owner request, 2026-09-02 UI reorg): Save/Save &amp; Activate
-             relocated below the change-note field — the natural end-of-form position — instead of
-             sitting inline with the "Editor" section heading. -->
-        <div class="ctsync-btn-row">
-          <button type="button" id="saveBtn" class="jenkins-button jenkins-button--primary"
-                  title="${%save.title}">${%save.label}</button>
-          <button type="button" id="saveActivateBtn"
-                  class="jenkins-button"
-                  title="${%saveActivate.title}">${%saveActivate.label}</button>
-        </div>
-      </section>
-      </div>
+      <!-- BUG-30: the Editor block is the shared lib/jobconfigchain/editorBlock.jelly (single layout), the same
+           implementation the job Config Chains page renders. This page passes its own localized texts. -->
+      <jc:editorBlock single="true"
+                      generateTitle="${%generateTemplate.title}"
+                      generateBannerText="${%generateBanner.text}"
+                      helpUrl="/plugin/job-config-chain/help/help-commonEditor.html"/>
 
       <!-- HTML5 parsing note: <script> is never a void element - a self-closed <script .../>
            is NOT closed by a real browser's HTML parser, which instead keeps consuming markup
