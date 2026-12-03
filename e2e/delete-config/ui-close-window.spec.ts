@@ -161,9 +161,28 @@ test.describe('common Config Set page', () => {
         const buttons = page.locator('#secretsManifestDetails button:visible');
         const count = await buttons.count();
         expect(count, 'secrets manifest has at least two buttons to compare').toBeGreaterThanOrEqual(2);
+        const sides = ['padding-top', 'padding-right', 'padding-bottom', 'padding-left'];
+        // The product CSS declares no padding for these buttons (ctsyncCommonStyle.css: nothing re-skins jenkins-button),
+        // so the expected padding is the one the Jenkins .jenkins-button style gives a button outside the product page.
+        const reference = await page.evaluate((names: string[]) => {
+          const probe = document.createElement('button');
+          probe.className = 'jenkins-button';
+          document.body.appendChild(probe);
+          const style = getComputedStyle(probe);
+          const values = Object.fromEntries(names.map((name) => [name, style.getPropertyValue(name)]));
+          probe.remove();
+          return values;
+        }, sides);
+        for (const side of sides) {
+          expect(parseFloat(reference[side]), `reference jenkins-button ${side} is above 0px: ${reference[side]}`).toBeGreaterThan(0);
+        }
         const paddings: string[] = [];
         for (let i = 0; i < count; i++) {
-          const padding = await computed(buttons.nth(i), ['padding-top', 'padding-right', 'padding-bottom', 'padding-left']);
+          const padding = await computed(buttons.nth(i), sides);
+          for (const side of sides) {
+            expect(parseFloat(padding[side]), `button ${i} ${side} is above 0px: ${padding[side]}`).toBeGreaterThan(0);
+          }
+          expect(padding, `button ${i} padding equals the jenkins-button reference`).toEqual(reference);
           paddings.push(JSON.stringify(padding));
         }
         expect(new Set(paddings).size, `button padding equal across the buttons: ${paddings.join(' | ')}`).toBe(1);
