@@ -6,6 +6,7 @@ import io.jenkins.plugins.jobconfigchain.merge.tree.TreePaths;
 
 import java.io.Serializable;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -20,9 +21,21 @@ import java.util.Objects;
  * <p>Pairing between a common Config Set and its env Config Sets is structural, via
  * {@link #projectKey} — never by free-text name matching.</p>
  */
-public class ConfigSet implements Serializable {
+public class ConfigSet implements Serializable, SchemaVersioned {
 
     private static final long serialVersionUID = 1L;
+
+    private static final List<SchemaMigrator<ConfigSet>> MIGRATORS = List.of(ConfigSet::migrateZeroToOne);
+
+    /**
+     * Persisted schema version. No initializer on purpose: XStream bypasses the constructor, so an
+     * element absent on disk must read as 0 ("written before versioning"); only the constructor assigns
+     * the current version.
+     */
+    private int schemaVersion;
+
+    /** Set from {@link #readResolve()} when the stored version is refused; never persisted. */
+    private transient Integer unloadableFoundVersion;
 
     /** Structural identifier tying a common Config Set to its env Config Sets. */
     // Identifier of a config set/chain, not a credential or secret.
@@ -89,6 +102,7 @@ public class ConfigSet implements Serializable {
         this.environment = null;
         this.displayName = displayName;
         this.contentType = Objects.requireNonNull(contentType, "contentType");
+        this.schemaVersion = SchemaVersioning.CURRENT_SCHEMA_VERSION;
     }
 
     public ContentType getContentType() {
@@ -96,19 +110,47 @@ public class ConfigSet implements Serializable {
     }
 
     /**
-     * XStream2/Jenkins persistence idiom (see multi-format-content.md's "every Config Set persisted
-     * before this feature existed is treated, on load, as JSON" rule): a Config Set persisted before
-     * this feature existed has no {@code <contentType>} XML element, so this field lands {@code null} after
-     * reflection-based deserialization (XStream bypasses the constructor entirely). Plain
-     * field-default assignment, not object reconstruction — reconstructing via the constructor would
-     * lose {@code displayName}/{@code versions}/{@code secretsManifest}/{@code activeVersionNumber},
-     * all populated post-construction via mutators.
+     * XStream2/Jenkins persistence idiom: only the shared helper runs here. It migrates an older
+     * record in memory (never writes) or marks a refused one, and never throws; the repository
+     * boundary refuses a marked record. In place, not via the constructor — reconstructing would lose
+     * {@code displayName}/{@code versions}/{@code secretsManifest}/{@code activeVersionNumber}, all
+     * populated post-construction via mutators.
      */
     private Object readResolve() {
-        if (contentType == null) {
-            contentType = ContentType.JSON;
+        return SchemaVersioning.migrate(this, MIGRATORS);
+    }
+
+    /**
+     * 0 to 1: a Config Set persisted before {@code contentType} existed has no {@code <contentType>}
+     * element (field lands {@code null}), and is treated as JSON (multi-format-content.md's "every Config
+     * Set persisted before this feature existed is treated, on load, as JSON" rule).
+     */
+    private static ConfigSet migrateZeroToOne(ConfigSet old) {
+        if (old.contentType == null) {
+            old.contentType = ContentType.JSON;
         }
-        return this;
+        old.schemaVersion = 1;
+        return old;
+    }
+
+    @Override
+    public int getSchemaVersion() {
+        return schemaVersion;
+    }
+
+    @Override
+    public void markUnloadable(int foundVersion) {
+        unloadableFoundVersion = foundVersion;
+    }
+
+    @Override
+    public Integer getUnloadableFoundVersion() {
+        return unloadableFoundVersion;
+    }
+
+    @Override
+    public Collection<? extends SchemaVersioned> nestedVersioned() {
+        return versions == null ? Collections.<SchemaVersioned>emptyList() : versions;
     }
 
     public String getProjectKey() {

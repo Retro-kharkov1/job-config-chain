@@ -19,6 +19,8 @@ import io.jenkins.plugins.jobconfigchain.model.ContentType;
 import io.jenkins.plugins.jobconfigchain.model.JobConfigTemplateVersion;
 import io.jenkins.plugins.jobconfigchain.model.PinMode;
 import io.jenkins.plugins.jobconfigchain.model.ResolvedBaseVersion;
+import io.jenkins.plugins.jobconfigchain.model.SchemaVersioning;
+import io.jenkins.plugins.jobconfigchain.model.TooNewSchemaException;
 import io.jenkins.plugins.jobconfigchain.persistence.ConfigSetRepository;
 import io.jenkins.plugins.jobconfigchain.ui.JobConfigTemplateProperty;
 import org.jenkinsci.plugins.plaincredentials.StringCredentials;
@@ -40,6 +42,26 @@ import java.util.stream.Collectors;
 final class StepSupport {
 
     private StepSupport() {
+    }
+
+    /**
+     * The step-side failure for a stored record this build refuses (schemaVersion above the maximum, or
+     * invalid): one {@link AbortException} in the plugin's usual form, so the build fails with a message
+     * instead of a stack trace. It carries what {@link TooNewSchemaException} carries (class, storage key,
+     * found and maximum version) and nothing from the record itself.
+     */
+    static AbortException refusedRecord(TooNewSchemaException refusal) {
+        return new AbortException("[configTemplateSync] " + refusal.getMessage()
+                + " The step stopped before changing the target file.");
+    }
+
+    /** Refuses the job's own override when its stored schemaVersion is not loadable by this build. */
+    static void requireLoadableProperty(JobConfigTemplateProperty property, Job<?, ?> job) throws AbortException {
+        try {
+            SchemaVersioning.requireLoadable(property, job.getFullName());
+        } catch (TooNewSchemaException e) {
+            throw refusedRecord(e);
+        }
     }
 
     /**
@@ -129,6 +151,7 @@ final class StepSupport {
             // State 1 (job-scoped-config.md): nothing configured yet, not an error.
             return emptyResolvedEffective(ContentType.JSON);
         }
+        requireLoadableProperty(prop, job);
 
         JobConfigTemplateVersion jobVersion = version != null ? prop.getVersion(version) : prop.getActiveVersion();
         if (version != null && jobVersion == null) {

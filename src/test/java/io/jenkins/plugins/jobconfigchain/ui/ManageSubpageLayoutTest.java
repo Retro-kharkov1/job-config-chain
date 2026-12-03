@@ -28,6 +28,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * "New Manage Jenkins UI" experimental flag): one title bar that carries the page controls, the page content
  * inside the settings container in the new UI, and no second title bar.
  */
+@org.junit.jupiter.api.Tag("current")
 @WithJenkins
 public class ManageSubpageLayoutTest {
 

@@ -356,6 +356,52 @@ public class ConfigSetLifecycleUiTest {
         assertTrue(list.asXml().contains("withdrawn-app"));
     }
 
+    // UI-41: stable id hooks for the deleted-row buttons (unique per project key) and the banner.
+    @Test
+    @Tag("current")
+    public void deletedRowRestoreAndPurgeButtonsCarryIdsUniquePerProjectKey() throws Exception {
+        seed("withdrawn-one");
+        seed("withdrawn-two");
+        page("withdrawn-one").jsDeleteConfigSet(confirm("withdrawn-one").toString());
+        page("withdrawn-two").jsDeleteConfigSet(confirm("withdrawn-two").toString());
+
+        String html = markupClient().goTo("manage/configChains/").getWebResponse().getContentAsString();
+
+        for (String key : List.of("withdrawn-one", "withdrawn-two")) {
+            assertTrue(html.contains("id=\"restoreBtn-" + key + "\""), "restore hook for " + key);
+            assertTrue(html.contains("id=\"purgeBtn-" + key + "\""), "purge hook for " + key);
+        }
+    }
+
+    @Test
+    @Tag("current")
+    public void deletedPageBannerCarriesAnIdAndALivePageHasNone() throws Exception {
+        seed("withdrawn-app");
+        seed("live-app");
+        page("withdrawn-app").jsDeleteConfigSet(confirm("withdrawn-app").toString());
+
+        assertNotNull(markupClient().goTo("manage/configChains/withdrawn-app/").getElementById("deletedSetBanner"));
+        assertNull(markupClient().goTo("manage/configChains/live-app/").getElementById("deletedSetBanner"));
+    }
+
+    // BUG-30: the common page renders the shared editorBlock (single layout), no private copy.
+    @Test
+    @Tag("current")
+    public void commonPageRendersTheSharedEditorBlockWithUnifiedIds() throws Exception {
+        seed("shared-editor");
+
+        HtmlPage rendered = markupClient().goTo("manage/configChains/shared-editor/");
+
+        assertNotNull(rendered.getElementById("generateTemplateBtn"), "unified Generate Template id");
+        assertNull(rendered.getElementById("modeGenerateBtn"), "the old private-copy id is gone");
+        for (String id : List.of("modeEditBtn", "monacoEditor", "contentTypeRow", "compareBanner",
+                "generateBanner", "noteField", "saveBtn", "saveActivateBtn")) {
+            assertNotNull(rendered.getElementById(id), "common page keeps " + id);
+        }
+        assertNull(rendered.getElementById("discardAllBtn"), "the job page's merge-only controls stay off the common page");
+        assertNull(rendered.getElementById("mergeLayout"), "no three-pane merge layout on the common page");
+    }
+
     @Test
     public void theFlashBannerOnlyEchoesAKeyThatIsReallyDeleted() throws Exception {
         seed("withdrawn-app");

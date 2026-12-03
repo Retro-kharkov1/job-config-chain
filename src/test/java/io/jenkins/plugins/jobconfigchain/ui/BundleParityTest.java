@@ -40,6 +40,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * <p><b>Adding a language</b> is only a matter of adding its files and listing it in
  * {@link #SUPPORTED_LOCALES}: every check below is driven by that one list.
  */
+@Tag("current")
 public class BundleParityTest {
 
     /**

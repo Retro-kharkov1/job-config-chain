@@ -18,6 +18,7 @@ import io.jenkins.plugins.jobconfigchain.model.ConfigSetVersion;
 import io.jenkins.plugins.jobconfigchain.model.ContentType;
 import io.jenkins.plugins.jobconfigchain.model.JobConfigTemplateVersion;
 import io.jenkins.plugins.jobconfigchain.model.ResolvedBaseVersion;
+import io.jenkins.plugins.jobconfigchain.model.TooNewSchemaException;
 import io.jenkins.plugins.jobconfigchain.persistence.ConfigDeploymentBindingRepository;
 import io.jenkins.plugins.jobconfigchain.persistence.ConfigSetRepository;
 import io.jenkins.plugins.jobconfigchain.ui.JobConfigTemplateProperty;
@@ -193,6 +194,15 @@ public class ConfigChainSubstituteStep extends Step {
 
         @Override
         protected Void run() throws Exception {
+            try {
+                return runResolved();
+            } catch (TooNewSchemaException refusal) {
+                // A refused deployment binding, Config Set or job override: fail with a message, never a stack trace.
+                throw StepSupport.refusedRecord(refusal);
+            }
+        }
+
+        private Void runResolved() throws Exception {
             TaskListener listener = getContext().get(TaskListener.class);
             FilePath workspace = getContext().get(FilePath.class);
             EnvVars envVars = getContext().get(EnvVars.class);
@@ -207,6 +217,7 @@ public class ConfigChainSubstituteStep extends Step {
             ConfigSetRepository configSetRepository = StepSupport.newRepository();
             ConfigDeploymentBindingRepository bindingRepository = new ConfigDeploymentBindingRepository();
             JobConfigTemplateProperty prop = job.getProperty(JobConfigTemplateProperty.class);
+            StepSupport.requireLoadableProperty(prop, job);
 
             TreeNode effective;
             ContentType effectiveType;

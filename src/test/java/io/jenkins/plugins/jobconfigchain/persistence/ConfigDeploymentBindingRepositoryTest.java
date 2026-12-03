@@ -21,6 +21,7 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
  * identity and the persisted shape entirely, since every pipeline call now resolves per-Job by
  * construction (a binding is inherently per-Job already).
  */
+@Tag("current")
 public class ConfigDeploymentBindingRepositoryTest {
 
     @TempDir

@@ -4,14 +4,24 @@ import io.jenkins.plugins.jobconfigchain.model.BaseConfigReference;
 import io.jenkins.plugins.jobconfigchain.model.ConfigDeploymentBinding;
 import io.jenkins.plugins.jobconfigchain.model.ResolvedBaseVersion;
 import io.jenkins.plugins.jobconfigchain.persistence.ConfigDeploymentBindingRepository;
+import hudson.model.Result;
 import org.jenkinsci.plugins.workflow.job.WorkflowJob;
 import org.jenkinsci.plugins.workflow.job.WorkflowRun;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.jvnet.hudson.test.JenkinsRule;
 import org.jvnet.hudson.test.junit.jupiter.WithJenkins;
 
+import java.io.File;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.util.List;
+
+import static io.jenkins.plugins.jobconfigchain.safetynet.ChainTestKit.run;
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import static io.jenkins.plugins.jobconfigchain.safetynet.ChainTestKit.PLACEHOLDER;
 import static io.jenkins.plugins.jobconfigchain.safetynet.ChainTestKit.addBaseVersion;
@@ -48,6 +58,7 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
  * <p>Characterization test: green on current code, must stay green after the fixes.</p>
  */
 @WithJenkins
+@Tag("current")
 public class RedeployReplaySafetyNetTest {
 
     private static final String FILE = "app.cfg";
@@ -131,5 +142,90 @@ public class RedeployReplaySafetyNetTest {
         assertNotNull(binding3);
         assertEquals(frozenChain1, binding3.getResolvedBaseChain());
         assertEquals(1, binding3.getOwnConfigVersionNumber());
+    }
+
+    // ---- UI-42 AC-8 (replay): a binding written by a newer release is refused with a message ----
+
+    private static final String BINDING_TAG = "io.jenkins.plugins.jobconfigchain.model.ConfigDeploymentBinding";
+    private static final String VERSION_ELEMENT = "<schemaVersion>1</schemaVersion>";
+    private static final String BASE_CONTENT_MARKER = "SECRET-BASE-HOST-MUST-NOT-LEAK";
+
+    private File bindingsFile() {
+        return new File(new File(j.jenkins.getRootDir(), "config-template-sync"), "deployment-bindings.xml");
+    }
+
+    /** Sets the {@code n}th (1-based) version element of the bindings file; each one-entry binding holds two. */
+    private void setNthBindingVersion(int n, int version) throws Exception {
+        String xml = Files.readString(bindingsFile().toPath(), StandardCharsets.UTF_8);
+        int from = 0;
+        int at = -1;
+        for (int i = 0; i < n; i++) {
+            at = xml.indexOf(VERSION_ELEMENT, from);
+            assertTrue(at >= 0, "version element #" + n + " not found");
+            from = at + VERSION_ELEMENT.length();
+        }
+        Files.writeString(bindingsFile().toPath(), xml.substring(0, at) + "<schemaVersion>" + version
+                + "</schemaVersion>" + xml.substring(from), StandardCharsets.UTF_8);
+    }
+
+    private String bindingElement(String buildVersion) throws Exception {
+        String xml = Files.readString(bindingsFile().toPath(), StandardCharsets.UTF_8);
+        int key = xml.indexOf("<buildVersion>" + buildVersion + "</buildVersion>");
+        assertTrue(key >= 0, buildVersion + " not found in " + xml);
+        String endTag = "</" + BINDING_TAG + ">";
+        return xml.substring(xml.lastIndexOf("<" + BINDING_TAG + ">", key),
+                xml.indexOf(endTag, key) + endTag.length());
+    }
+
+    @Test
+    @Tag("current")
+    public void replayAgainstATooNewBinding_failsTheBuildWithTheRefusalMessage_andLeavesTheFileAlone()
+            throws Exception {
+        seedBase("rd-new-a", "{\"Db\":{\"Host\":\"" + BASE_CONTENT_MARKER + "\"}}");
+        WorkflowJob job = newPipelineJob(j, "rd-new-job");
+        attachOverride(job, "{\"Own\":\"o1\"}", chainOf(BaseConfigReference.active("rd-new-a")), null);
+        String template = "host=#{Db.Host}# own=#{Own}#";
+        WorkflowRun build1 = runOk(j, job, writeText(FILE, template), substitute("file: '" + FILE + "'"));
+        setNthBindingVersion(2, 2);
+        byte[] before = Files.readAllBytes(bindingsFile().toPath());
+
+        WorkflowRun replay = run(j, job, Result.FAILURE, writeText(FILE, template),
+                substitute("file: '" + FILE + "', redeployFromRun: '1'"));
+
+        String log = j.getLog(replay);
+        assertTrue(log.contains("[configTemplateSync]"), log);
+        assertTrue(log.contains(build1.getExternalizableId()), "the message names the binding key: " + log);
+        assertTrue(log.contains("schemaVersion 2"), log);
+        assertTrue(log.contains("maximum supported schemaVersion 1"), log);
+        assertFalse(log.contains(BASE_CONTENT_MARKER), "the message never carries record content");
+        assertFalse(log.contains("TooNewSchemaException"), "a message, not a stack trace: " + log);
+        assertArrayEquals(before, Files.readAllBytes(bindingsFile().toPath()), "the refusal writes nothing");
+    }
+
+    @Test
+    @Tag("current")
+    public void anotherJobsReplayIsUnchanged_nextToATooNewBinding_whichSurvivesItsDeploys() throws Exception {
+        seedBase("rd-iso-a", "{\"Db\":{\"Host\":\"h1\"}}");
+        WorkflowJob refused = newPipelineJob(j, "rd-iso-refused");
+        attachOverride(refused, "{\"Own\":\"r1\"}", chainOf(BaseConfigReference.active("rd-iso-a")), null);
+        WorkflowRun refusedBuild = runOk(j, refused, writeText(FILE, "host=#{Db.Host}#"),
+                substitute("file: '" + FILE + "'"));
+        setNthBindingVersion(2, 2);
+        String tooNewBefore = bindingElement(refusedBuild.getExternalizableId());
+
+        WorkflowJob normal = newPipelineJob(j, "rd-iso-normal");
+        attachOverride(normal, "{\"Own\":\"n1\"}", chainOf(BaseConfigReference.active("rd-iso-a")), null);
+        String template = "host=#{Db.Host}# own=#{Own}#";
+        WorkflowRun first = runOk(j, normal, writeText(FILE, template), substitute("file: '" + FILE + "'"),
+                echoText(OUT, FILE));
+        addBaseVersion("rd-iso-a", "{\"Db\":{\"Host\":\"h2\"}}", "h2", true);
+        WorkflowRun replay = runOk(j, normal, writeText(FILE, template),
+                substitute("file: '" + FILE + "', redeployFromRun: '1'"), echoText(OUT, FILE));
+
+        assertEquals("host=h1 own=n1", logValue(j, first, OUT));
+        assertEquals(logValue(j, first, OUT), logValue(j, replay, OUT),
+                "a normal binding replays byte-identically next to a too-new one");
+        assertEquals(tooNewBefore, bindingElement(refusedBuild.getExternalizableId()),
+                "the too-new binding is kept byte-for-byte by the other job's saves");
     }
 }

@@ -76,10 +76,24 @@
           </thead>
           <tbody>
             <j:choose>
-              <j:when test="${it.commonConfigSets.isEmpty()}">
+              <j:when test="${it.commonConfigSets.isEmpty() and it.unloadableEntries.isEmpty()}">
                 <tr class="ctsync-empty-state-row"><td colspan="6">${%emptyState.noConfigSets}</td></tr>
               </j:when>
               <j:otherwise>
+                <!-- UI-42: a record this build refuses to load (schemaVersion above what it supports, or
+                     invalid) is never silently absent. The row carries the storage key (escaped by
+                     escape-by-default, it derives from a file name), the found and supported versions and a
+                     status; no link and no buttons, because nothing here may open or change the record. -->
+                <j:forEach var="u" items="${it.unloadableEntries}">
+                  <tr class="ctsync-row--unloadable" data-storage-key="${u.storageKey()}">
+                    <td class="ctsync-unloadable-key">${u.storageKey()}</td>
+                    <td>&#8212;</td>
+                    <td>${%unloadableRow.versions(u.foundVersion(), u.maxVersion())}</td>
+                    <td>&#8212;</td>
+                    <td>${%status.unloadable}</td>
+                    <td/>
+                  </tr>
+                </j:forEach>
                 <j:forEach var="cs" items="${it.commonConfigSets}">
                   <tr>
                     <td>
@@ -138,10 +152,11 @@
             <td>${%status.deleted}</td>
             <td>
               <div class="ctsync-btn-row ctsync-btn-row--flush">
-                <button type="button" class="jenkins-button ctsync-restore-btn"
+                <!-- UI-41: ids unique per row (project key), stable test hooks next to the class the script wires. -->
+                <button type="button" id="restoreBtn-${cs.projectKey}" class="jenkins-button ctsync-restore-btn"
                         data-project-key="${cs.projectKey}" title="${%restore.title}"
                         >${%restore.label}</button>
-                <button type="button" class="jenkins-button jenkins-button--destructive ctsync-purge-btn"
+                <button type="button" id="purgeBtn-${cs.projectKey}" class="jenkins-button jenkins-button--destructive ctsync-purge-btn"
                         data-project-key="${cs.projectKey}" title="${%purge.title}"
                         ><l:icon src="symbol-trash" class="icon-sm"/> ${%purge.label}</button>
               </div>

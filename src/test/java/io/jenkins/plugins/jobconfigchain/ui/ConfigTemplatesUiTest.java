@@ -153,6 +153,7 @@ public class ConfigTemplatesUiTest {
     }
 
     @Test
+    @Tag("current")
     public void rootProjectUrl_servesTheCommonEditorDirectly_notALandingPage() throws Exception {
         // Owner decision, 2026-09-14 ("Config-Key hub page IS the common editor directly"):
         // /configChains/<key>/ must render the full common Config Set editor (version history,
@@ -168,7 +169,7 @@ public class ConfigTemplatesUiTest {
         assertTrue(html.contains("db.internal"), "the root project URL must render the seeded active version's content, proving "
                 + "the common editor (not a stub landing page) is served here");
         assertTrue(html.contains("id=\"versionHistoryDetails\""), "the root project URL must render the common editor's version-history section");
-        assertTrue(html.contains("id=\"modeGenerateBtn\""), "the root project URL must render the Generate Template action");
+        assertTrue(html.contains("id=\"generateTemplateBtn\""), "the root project URL must render the Generate Template action");
     }
 
     @Test
@@ -849,6 +850,7 @@ public class ConfigTemplatesUiTest {
     }
 
     @Test
+    @Tag("current")
     public void commonEditPage_rendersGenerateTemplateButtonAndBanner() throws Exception {
         seedCommon("uitest25", "{\"a\":1}", "seed");
 
@@ -856,7 +858,7 @@ public class ConfigTemplatesUiTest {
         wc.getOptions().setJavaScriptEnabled(false);
         HtmlPage page = wc.goTo("configChains/uitest25/");
         String html = page.getWebResponse().getContentAsString();
-        assertTrue(html.contains("id=\"modeGenerateBtn\""), "global page must render the Generate Template toggle button (FR-40)");
+        assertTrue(html.contains("id=\"generateTemplateBtn\""), "global page must render the Generate Template toggle button (FR-40)");
         assertTrue(html.contains("NOT this box's unsaved edits"), "global page must render the ACTIVE-version banner text (FR-16)");
     }
 

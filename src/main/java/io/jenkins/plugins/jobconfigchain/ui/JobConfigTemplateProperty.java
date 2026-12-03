@@ -12,6 +12,9 @@ import io.jenkins.plugins.jobconfigchain.merge.tree.TreePaths;
 import io.jenkins.plugins.jobconfigchain.model.BaseConfigReference;
 import io.jenkins.plugins.jobconfigchain.model.ContentType;
 import io.jenkins.plugins.jobconfigchain.model.JobConfigTemplateVersion;
+import io.jenkins.plugins.jobconfigchain.model.SchemaMigrator;
+import io.jenkins.plugins.jobconfigchain.model.SchemaVersioned;
+import io.jenkins.plugins.jobconfigchain.model.SchemaVersioning;
 import io.jenkins.plugins.jobconfigchain.model.SecretPlaceholder;
 
 import net.sf.json.JSONObject;
@@ -19,6 +22,7 @@ import org.jenkinsci.plugins.workflow.job.WorkflowJob;
 import org.kohsuke.stapler.StaplerRequest2;
 
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -38,9 +42,21 @@ import java.util.Objects;
  * ConfigSet}: a {@link Job} is not a {@code (projectKey, role, environment)}-keyed entity, so there
  * is no real {@code ConfigSet} for it to delegate to.</p>
  */
-public class JobConfigTemplateProperty extends JobProperty<Job<?, ?>> {
+public class JobConfigTemplateProperty extends JobProperty<Job<?, ?>> implements SchemaVersioned {
 
     private static final long serialVersionUID = 1L;
+
+    private static final List<SchemaMigrator<JobConfigTemplateProperty>> MIGRATORS =
+            List.of(JobConfigTemplateProperty::migrateZeroToOne);
+
+    /**
+     * Persisted schema version, written into the job's config.xml. No initializer: a config.xml written
+     * before versioning has no such element and must read as 0; only the constructor assigns the current version.
+     */
+    private int schemaVersion;
+
+    /** Set from {@link #readResolve()} when the stored version is refused; never persisted. */
+    private transient Integer unloadableFoundVersion;
 
     /** Append-only version history. Never remove or mutate an entry once added. */
     private final List<JobConfigTemplateVersion> versions = new ArrayList<>();
@@ -59,6 +75,38 @@ public class JobConfigTemplateProperty extends JobProperty<Job<?, ?>> {
     private final Map<String, String> secretsManifest = new LinkedHashMap<>();
 
     public JobConfigTemplateProperty() {
+        this.schemaVersion = SchemaVersioning.CURRENT_SCHEMA_VERSION;
+    }
+
+    /** XStream2/Jenkins persistence idiom: only the shared helper runs here (migrate in memory or mark, never throw). */
+    private Object readResolve() {
+        return SchemaVersioning.migrate(this, MIGRATORS);
+    }
+
+    /** 0 to 1: no field changed shape; the version is only stamped. */
+    private static JobConfigTemplateProperty migrateZeroToOne(JobConfigTemplateProperty old) {
+        old.schemaVersion = 1;
+        return old;
+    }
+
+    @Override
+    public int getSchemaVersion() {
+        return schemaVersion;
+    }
+
+    @Override
+    public void markUnloadable(int foundVersion) {
+        unloadableFoundVersion = foundVersion;
+    }
+
+    @Override
+    public Integer getUnloadableFoundVersion() {
+        return unloadableFoundVersion;
+    }
+
+    @Override
+    public Collection<? extends SchemaVersioned> nestedVersioned() {
+        return versions == null ? Collections.<SchemaVersioned>emptyList() : versions;
     }
 
     public List<JobConfigTemplateVersion> getVersions() {

@@ -1,0 +1,27 @@
+# Owner-stand overlay (compose project config-template-sync), used only by docker/build/owner-stand-update.sh
+# on top of docker-compose.yml. The base file is not changed. The docker-compose.override.yml dev loop is NOT part
+# of this file set (an explicit -f list disables its automatic load), so the image's baked plugin is what runs.
+# - image: sha-tagged, so the stand image names the sha it was built from.
+# - build labels: the revision label the acceptance table checks (must equal the merge sha).
+# - labels: the space label on the container.
+# - healthcheck: the Jenkins login page answers HTTP 200 or 403 from inside the container.
+# - restart: the stand comes back after an engine restart.
+# All values come from environment variables set by the script; nothing here is a secret.
+services:
+  jenkins:
+    image: ${OWNER_STAND_IMAGE}
+    build:
+      args:
+        MAVEN_ARGS: "${OWNER_MAVEN_ARGS:-}"
+      labels:
+        org.opencontainers.image.revision: ${OWNER_STAND_SHA}
+        space: config-template-sync
+    labels:
+      space: config-template-sync
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "curl -s -o /dev/null -w '%{http_code}' http://localhost:8080/login | grep -qE '^(200|403)$'"]
+      interval: 10s
+      timeout: 10s
+      retries: 90
+      start_period: 60s

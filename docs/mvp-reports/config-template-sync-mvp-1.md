@@ -4,9 +4,9 @@
 |---|---|
 | product | config-template-sync |
 | mvp | MVP 1 |
-| status | draft |
-| merge_sha | pending |
-| merge_date | pending |
+| status | complete |
+| merge_sha | 9a84370e91354fa3d32240b637127e56041eb8be |
+| merge_date | 2026-12-03 |
 | delivered | 62 |
 | deferred | 0 |
 
@@ -40,9 +40,10 @@
 
 ## Owner section (Russian)
 
-stand: up pending
+stand: up 9a84370
 
-Стенд: http://localhost:28080 — Jenkins с установленным плагином. Вход не нужен: экрана входа на стенде нет.
+Стенд: http://localhost:28080 (Jenkins) — с установленным плагином. Вход не нужен: экрана входа на стенде нет.
+Страница цепочек конфигурации: http://localhost:28080/manage/configChains/
 Тестовые логины не заведены; пароли не используются, хранилище паролей не применяется.
 
 ### Наборы конфигурации и версии
@@ -109,6 +110,7 @@ stand: up pending
 
 ## Close-window results
 
+- Stand acceptance on the owner stand at 9a84370 (http://localhost:28080): six of six checks passed. The service is running and healthy; the login page answers; the configuration chain plugin is active and enabled; the plugin on the stand is the same build as the one produced from this release; the Config Chains page answers; the running image is at revision 9a84370. The build and start check of the stand at the development tip also passed.
 - Unit suite on the development branch, run 2026-12-02: 50 test classes, all green; 1025 tests, 0 failures, 0 errors.
 - The job action test class, run again after the base chain drag fix: first half 25 of 25 green; second half 25 of 25 green, 0 failures.
 - Browser run on the live pages, 2026-12-03 (final run): 22 passed, 0 failed, 1 skipped. The skipped check covered environment pages, which the product no longer has. The base chain grip drag check passes in the final run. One earlier run of the day failed that check because of the test's viewport setting; the test was corrected.

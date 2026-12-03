@@ -24,6 +24,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.fail;
 
+@Tag("current")
 public class ConfigSetRepositoryTest {
 
     // ---- UI-28: a load never writes the record back (schema-migration decision, test case 1) ----
@@ -36,9 +37,15 @@ public class ConfigSetRepositoryTest {
         int version = common.addVersion("{\"a\":1}", "seed", "test", 1L);
         common.activate(version);
         repository.save(common);
+        Path record;
         try (Stream<Path> files = Files.list(temporaryFolder.toPath())) {
-            return files.findFirst().orElseThrow();
+            record = files.findFirst().orElseThrow();
         }
+        // The current writer emits <schemaVersion>; a version-0 record is one written before it existed.
+        String xml = new String(Files.readAllBytes(record), StandardCharsets.UTF_8);
+        Files.write(record, xml.replaceAll("\\s*<schemaVersion>1</schemaVersion>", "")
+                .getBytes(StandardCharsets.UTF_8));
+        return record;
     }
 
     @Test
@@ -130,6 +137,7 @@ public class ConfigSetRepositoryTest {
      * persisted XML on disk (reproducing the pre-feature file shape byte-for-byte) before reloading.
      */
     @Test
+    @Tag("current")
     public void oldShapeFixtureWithNoContentTypeElementDefaultsToJson() throws Exception {
         File baseDir = temporaryFolder;
         ConfigSetRepository repository = new ConfigSetRepository(baseDir);
@@ -140,7 +148,9 @@ public class ConfigSetRepositoryTest {
 
         File xmlFile = new File(baseDir, "legacy-app--common.xml");
         String xml = new String(Files.readAllBytes(xmlFile.toPath()), StandardCharsets.UTF_8);
-        String stripped = xml.replaceAll("<contentType>[^<]*</contentType>\\s*", "");
+        // A pre-feature file also predates schemaVersion; leaving <schemaVersion>1 in place would skip the migrator (AC-9).
+        String stripped = xml.replaceAll("<contentType>[^<]*</contentType>\\s*", "")
+                .replaceAll("\\s*<schemaVersion>1</schemaVersion>", "");
         Files.write(xmlFile.toPath(), stripped.getBytes(StandardCharsets.UTF_8));
 
         ConfigSet reloaded = repository.findCommon("legacy-app");
