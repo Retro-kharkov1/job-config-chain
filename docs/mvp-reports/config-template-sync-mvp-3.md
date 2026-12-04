@@ -7,7 +7,7 @@
 | status | draft |
 | merge_sha | <TBD> |
 | merge_date | <TBD> |
-| delivered | 2 |
+| delivered | 3 |
 | deferred | 0 |
 
 ## Delivered
@@ -16,6 +16,7 @@
 |---|---|---|
 | The remove button in the secrets manifest table has the same padding as a standard Jenkins button (8px 16px); before, the Jenkins core table style gave it 8px 12px | 963d430 | config-template-sync, dev |
 | The owner stand publishes its web and agent ports only on the local address (127.0.0.1:28080 and 127.0.0.1:58000); the stand acceptance check has a row that verifies this | 0377f89 | config-template-sync, dev |
+| A browser test run no longer overwrites the user guide screenshots kept in the repository; it saves its screenshots with the run's other results, and refreshes the user guide images only when asked to | 1346c50 | config-template-sync, dev |
 
 ## Owner section (Russian)
 
@@ -42,12 +43,13 @@ stand: <TBD after merge>
 
 ## What moved and why
 
-none: both items planned for MVP 3 are delivered in this report, nothing left the MVP.
+none: all three items of MVP 3 are delivered in this report, nothing left the MVP.
 
 ## Close-window results
 
 - Browser part a, rebuilt at 963d430 (delete, restore, purge): 1 of 1 passed.
-- Browser padding check: 1 of 1 passed: every secrets manifest button has the standard Jenkins button padding. It is filled when the run ends.
+- Browser padding check: 1 of 1 passed: every secrets manifest button has the standard Jenkins button padding.
+- Browser part a at 1346c50, screenshot location check: 1 of 1 passed; the screenshots were saved with the run's results, and the user guide images in the repository are unchanged.
 - Stand build and start evidence: <TBD stand>.
 
 ## Findings for the owner's choice
@@ -62,7 +64,7 @@ Carried over from MVP 2; F1 is still open there.
 
 | Measure | Value |
 |---|---|
-| items by state (open, in progress, review, done, closed) | done 2; open 0; in progress 0; review 0; closed 0 |
+| items by state (open, in progress, review, done, closed) | done 3; open 0; in progress 0; review 0; closed 0 |
 | deferred | 0 |
 | moved, per reason | 0 |
 | run, review and verification findings, per kind | 1 open row (checks not yet recorded as passed, carried from MVP 2); browser part a 1 of 1 passed |
