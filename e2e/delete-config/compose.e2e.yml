@@ -30,8 +30,9 @@ services:
     volumes:
       - C:/Repos/Retro-kharkov1/config-template-sync/e2e/delete-config:/e2e:ro
       - ${E2E_EVIDENCE_DIR:-C:/Repos/.space-knowledge/spaces/config-template-sync/docs/development/evidence/delete-config-2026-12-02}:/evidence
-      # Read-write on purpose: the delete-config spec writes the user-guide screenshots straight into the docs folder.
-      - C:/Repos/Retro-kharkov1/config-template-sync/docs/user-guide:/userguide
+      # BUG-36: the spec writes its guide shots to /userguide. run-e2e.sh sets GUIDE_SHOTS_DIR to <evidence>/guide-shots,
+      # or to docs/user-guide only for an explicit GUIDE_SHOTS=1. The default stays inside the git-ignored artifacts/.
+      - ${GUIDE_SHOTS_DIR:-C:/Repos/Retro-kharkov1/config-template-sync/artifacts/guide-shots}:/userguide
     command: sh -c "cp -r /e2e /work && cd /work && npm install --no-audit --no-fund && npx playwright test ${E2E_SPEC:-}"
 
 networks:

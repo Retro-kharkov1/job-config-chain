@@ -10,11 +10,19 @@ PROJECT="config-template-sync-test"
 # E2E_EVIDENCE_DIR and E2E_SPEC are read by compose.e2e.yml; unset values keep the delete-config defaults.
 EVIDENCE="${E2E_EVIDENCE_DIR:-C:/Repos/.space-knowledge/spaces/config-template-sync/docs/development/evidence/delete-config-2026-12-02}"
 
-mkdir -p "${EVIDENCE}"
+# BUG-36: guide shots go under the evidence folder; only GUIDE_SHOTS=1 refreshes the tracked docs/user-guide images.
+if [ "${GUIDE_SHOTS:-}" = "1" ]; then
+  GUIDE_SHOTS_DIR="${LIVE}/docs/user-guide"
+else
+  GUIDE_SHOTS_DIR="${EVIDENCE}/guide-shots"
+fi
+export GUIDE_SHOTS_DIR
+
+mkdir -p "${EVIDENCE}" "${GUIDE_SHOTS_DIR}"
 
 COMPOSE=(docker compose -p "${PROJECT}" -f "${SNAP}/docker-compose.yml" -f "${SNAP}/docker-compose.override.yml" -f "${LIVE}/e2e/delete-config/compose.e2e.yml")
 
-echo "$(date -u +%H:%M:%SZ) ==> e2e: playwright start (E2E_SPEC='${E2E_SPEC:-}', evidence ${EVIDENCE})"
+echo "$(date -u +%H:%M:%SZ) ==> e2e: playwright start (E2E_SPEC='${E2E_SPEC:-}', evidence ${EVIDENCE}, guide shots ${GUIDE_SHOTS_DIR})"
 set +e
 "${COMPOSE[@]}" --profile e2e run --rm e2e
 rc=$?

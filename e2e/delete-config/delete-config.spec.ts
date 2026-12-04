@@ -8,7 +8,8 @@ import { isBenignConsoleText } from './benign-console';
 // The flow is delete -> restore -> delete -> purge, so each state the user guide shows is reached once.
 
 const EVIDENCE = '/evidence';
-// Mounted from docs/user-guide by compose.e2e.yml; the captures overwrite the user guide's screenshots.
+// BUG-36: compose.e2e.yml mounts GUIDE_SHOTS_DIR here. By default it is <evidence>/guide-shots (git-ignored);
+// only a run started with GUIDE_SHOTS=1 mounts docs/user-guide and so refreshes the tracked guide images.
 const USER_GUIDE = '/userguide';
 const PROJECT_KEY = 'sample-config';
 const CHANGE_NOTE = 'First version';
