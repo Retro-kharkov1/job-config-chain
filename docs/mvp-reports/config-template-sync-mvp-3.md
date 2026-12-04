@@ -15,7 +15,7 @@
 | Title | Commit sha | Repository and branch |
 |---|---|---|
 | The remove button in the secrets manifest table has the same padding as a standard Jenkins button (8px 16px); before, the Jenkins core table style gave it 8px 12px | 963d430 | config-template-sync, dev |
-| The owner stand publishes its web and agent ports only on the local address (127.0.0.1:28080 and 127.0.0.1:58000); the stand acceptance check has a row that verifies this | 0377f89 | config-template-sync, dev |
+| The owner stand publishes its web port and its build node connection port only on the local address (127.0.0.1:28080 and 127.0.0.1:58000); the stand acceptance check has a row that verifies this | 0377f89 | config-template-sync, dev |
 | A browser test run no longer overwrites the user guide screenshots kept in the repository; it saves its screenshots with the run's other results, and refreshes the user guide images only when asked to | 1346c50 | config-template-sync, dev |
 
 ## Owner section (Russian)
@@ -35,7 +35,7 @@ stand: <TBD after merge>
 
 ### Порты стенда доступны только с этого компьютера
 
-- **What appeared:** веб-порт и порт агента стенда теперь открыты только на локальном адресе (127.0.0.1:28080 и 127.0.0.1:58000), с других компьютеров сети они недоступны.
+- **What appeared:** веб-порт и порт подключения узлов сборки стенда теперь открыты только на локальном адресе (127.0.0.1:28080 и 127.0.0.1:58000), с других компьютеров сети они недоступны.
 - **Where to look:** http://localhost:28080 — с этого же компьютера.
 - **Test accounts:** нет, вход не нужен; хранилище паролей: не применяется.
 - **How to check:** 1. Откройте http://localhost:28080 в браузере на этом компьютере.
