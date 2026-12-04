@@ -1,6 +1,11 @@
 <?jelly escape-by-default='true'?>
 <j:jelly xmlns:j="jelly:core" xmlns:st="jelly:stapler" xmlns:l="/lib/layout" xmlns:f="/lib/form" xmlns:jc="/lib/jobconfigchain">
   <l:layout title="${it.job.displayName} — ${it.displayName}">
+    <!-- Job side panel (Status, Changes, Build Now, Configure, ...), rendered the way core's own job pages do.
+         optional="true" keeps the page rendering for a job type that ships no sidepanel.jelly. -->
+    <l:side-panel>
+      <st:include it="${it.job}" page="sidepanel.jelly" optional="true"/>
+    </l:side-panel>
     <l:main-panel>
       <st:bind var="proxy" value="${it}"/>
 
