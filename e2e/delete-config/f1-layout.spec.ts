@@ -95,7 +95,7 @@ async function expectMatchesCommonPage(page: Page, pluginPath: string, reference
   expectSameBox(plugin.header, reference.header, 'page header', ['x', 'y', 'h']);
   expectSameBox(plugin.breadcrumb, reference.breadcrumb, 'breadcrumb bar', ['x', 'y', 'h']);
   expect(plugin.footerPresent, 'footer is present').toBe(true);
-  expect(plugin.title, 'title carries the Jenkins suffix').toMatch(/\[Jenkins\]\s*$/);
+  expect(plugin.title, 'title carries the Jenkins suffix').toMatch(/ - Jenkins\s*$/);
   expect(plugin.appBarTitleCount, 'exactly one app-bar title in the main panel').toBe(1);
   expect(reference.appBarTitleFont, 'reference page has an app-bar title').not.toBeNull();
   expect(plugin.appBarTitleFont, 'app-bar title typography equals the Jenkins one').toEqual(reference.appBarTitleFont);

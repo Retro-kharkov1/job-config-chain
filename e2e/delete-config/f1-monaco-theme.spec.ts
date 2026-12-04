@@ -48,13 +48,25 @@ async function switchTheme(page: Page, mode: Mode): Promise<void> {
 async function startInTheme(page: Page, mode: Mode): Promise<void> {
   await page.addInitScript(
     ({ css, name }) => {
-      document.documentElement.setAttribute('data-theme', name);
-      document.addEventListener('DOMContentLoaded', () => {
+      // An init script runs before the document element exists, so the theme is applied the moment it appears,
+      // which is what a theme plugin's head stylesheet achieves before any plugin script reads the page colours.
+      const apply = () => {
+        document.documentElement.setAttribute('data-theme', name);
         const style = document.createElement('style');
         style.id = 'f1-theme-style';
         style.textContent = css;
-        document.head.appendChild(style);
+        document.documentElement.appendChild(style);
+      };
+      if (document.documentElement) {
+        apply();
+        return;
+      }
+      const observer = new MutationObserver(() => {
+        if (!document.documentElement) return;
+        observer.disconnect();
+        apply();
       });
+      observer.observe(document, { childList: true });
     },
     { css: themeCss(mode), name: mode },
   );

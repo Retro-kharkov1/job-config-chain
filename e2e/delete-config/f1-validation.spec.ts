@@ -106,9 +106,15 @@ test.describe('F1e validation messages', () => {
     await withGuardedPage(browser, 'F1e-7-path-required', async (page) => {
       const set = new ConfigSetPage(page);
       await set.goto(uniqueKey('f1-val-path'), 'JSON');
-      const [dialog] = await Promise.all([page.waitForEvent('dialog'), page.locator('#addSecretBtn').click()]);
-      expect(dialog.message(), 'the refusal dialog text').toBe('Both a dotted path and a credential ID are required');
-      await dialog.accept();
+      // The refusal is a native alert. The click does not resolve while the alert is open, so the dialog is accepted
+      // inside the handler instead of after an awaited click.
+      const dialogs: string[] = [];
+      page.on('dialog', async (dialog) => {
+        dialogs.push(dialog.message());
+        await dialog.accept();
+      });
+      await page.locator('#addSecretBtn').click();
+      await expect.poll(() => dialogs, 'the refusal dialog text').toEqual(['Both a dotted path and a credential ID are required']);
     });
   });
 });
