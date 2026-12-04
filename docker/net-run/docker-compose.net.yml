@@ -1,4 +1,4 @@
-# Full-suite verify runner (baseline vs after). The source is mounted read-only and COPIED into the
+# Full-suite verify runner . The source is mounted read-only and COPIED into the
 # container's own filesystem by in-container.sh; Maven cache is the project's own volume maven_repo.
 # Run through net-run.sh (compose project: config-template-sync-test, rule containers-only-via-compose-named-by-space).
 name: config-template-sync-test
@@ -12,7 +12,6 @@ services:
     entrypoint: ["bash", "/src/docker/net-run/in-container.sh"]
     volumes:
       - ../..:/src:ro
-      - ${ORIG_DIR:-.}:/orig:ro
       - maven_repo:/root/.m2
 
 volumes:
