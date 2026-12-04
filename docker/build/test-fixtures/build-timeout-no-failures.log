@@ -1,0 +1,5 @@
+#14 244.3 [INFO] Running io.jenkins.plugins.jobconfigchain.safetynet.JobPropertyConfigureRoundtripC11RedTest
+#14 268.5 [INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 24.25 s -- in io.jenkins.plugins.jobconfigchain.safetynet.JobPropertyConfigureRoundtripC11RedTest
+#14 269.8 [INFO] Running io.jenkins.plugins.jobconfigchain.safetynet.PublicApiNamesTest
+#14 309.8 [INFO] Tests run: 10, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 39.63 s -- in io.jenkins.plugins.jobconfigchain.safetynet.PublicApiNamesTest
+#14 316.5 [INFO] Running io.jenkins.plugins.jobconfigchain.safetynet.RedeployReplaySafetyNetTest

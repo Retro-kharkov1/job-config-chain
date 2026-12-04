@@ -40,6 +40,19 @@ services:
     memswap_limit: 4g
     restart: "no"
 
+  # Stub test of docker/build/owner-stand-update.sh (no Docker, no stand inside it).
+  owner-stand-test:
+    image: bash:5.2
+    profiles: ["build"]
+    labels:
+      space: config-template-sync
+    working_dir: /repo
+    volumes:
+      - ../..:/repo:ro
+    network_mode: none
+    command: ["bash", "docker/build/test-owner-stand-fallback.sh"]
+    restart: "no"
+
 networks:
   default:
     external: true

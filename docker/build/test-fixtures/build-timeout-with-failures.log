@@ -1,0 +1,17 @@
+#14 244.3 [INFO] Running io.jenkins.plugins.jobconfigchain.safetynet.JobPropertyConfigureRoundtripC11RedTest
+#14 268.5 [INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 24.25 s -- in io.jenkins.plugins.jobconfigchain.safetynet.JobPropertyConfigureRoundtripC11RedTest
+#14 269.8 [INFO] Running io.jenkins.plugins.jobconfigchain.safetynet.PublicApiNamesTest
+#14 309.8 [ERROR] Tests run: 10, Failures: 1, Errors: 0, Skipped: 0, Time elapsed: 39.63 s <<< FAILURE! -- in io.jenkins.plugins.jobconfigchain.safetynet.PublicApiNamesTest
+#14 309.8 [ERROR] io.jenkins.plugins.jobconfigchain.safetynet.PublicApiNamesTest.everyKeyLikeStringField_inMainSources_carriesThePlaintextStorageSuppression -- Time elapsed: 0.747 s <<< FAILURE!
+#14 309.8 org.opentest4j.AssertionFailedError: src/main/java/io/jenkins/plugins/jobconfigchain/model/TooNewSchemaException.java:22 storageKey lacks the suppression ==> expected: <true> but was: <false>
+#14 309.8 	at org.junit.jupiter.api.Assertions.assertTrue(Assertions.java:232)
+#14 309.8 	at io.jenkins.plugins.jobconfigchain.safetynet.PublicApiNamesTest.everyKeyLikeStringField_inMainSources_carriesThePlaintextStorageSuppression(PublicApiNamesTest.java:291)
+#14 309.8
+#14 309.8 [INFO] Running io.jenkins.plugins.jobconfigchain.safetynet.PublicApiNamesTest
+#14 312.0 [ERROR] Tests run: 1, Failures: 1, Errors: 0, Skipped: 0, Time elapsed: 2.144 s <<< FAILURE! -- in io.jenkins.plugins.jobconfigchain.safetynet.PublicApiNamesTest
+#14 312.0 [ERROR] io.jenkins.plugins.jobconfigchain.safetynet.PublicApiNamesTest.everyKeyLikeStringField_inMainSources_carriesThePlaintextStorageSuppression -- Time elapsed: 2.143 s <<< FAILURE!
+#14 312.0 org.opentest4j.AssertionFailedError: src/main/java/io/jenkins/plugins/jobconfigchain/model/TooNewSchemaException.java:22 storageKey lacks the suppression ==> expected: <true> but was: <false>
+#14 312.0 	at org.junit.jupiter.api.Assertions.assertTrue(Assertions.java:232)
+#14 312.0 	at io.jenkins.plugins.jobconfigchain.safetynet.PublicApiNamesTest.everyKeyLikeStringField_inMainSources_carriesThePlaintextStorageSuppression(PublicApiNamesTest.java:291)
+#14 312.0
+#14 316.5 [INFO] Running io.jenkins.plugins.jobconfigchain.safetynet.RedeployReplaySafetyNetTest
