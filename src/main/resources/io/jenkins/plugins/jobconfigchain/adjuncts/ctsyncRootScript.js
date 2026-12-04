@@ -92,7 +92,10 @@ function purgeDeleted(projectKey) {
       window.ctsyncShowBlocked('purgeBlockedBanner',
           window.ctsyncFormatMessage(d.purgeDialogTitle, projectKey),
           [{ intro: d.purgeBlockedIntro,
-             items: purgeJobItems(r.activeJobs.concat(r.historicalJobs)) }]);
+             items: purgeJobItems(r.activeJobs.concat(r.historicalJobs)) },
+           // Recorded deployments (build replays) that froze this Config Set; text from the server.
+           { intro: r.bindingNote,
+             items: (r.bindingBuilds || []).map(function (build) { return { text: build }; }) }]);
       return;
     }
     if (!r.ok) { window.ctsyncNotify(r.error, true); return; }

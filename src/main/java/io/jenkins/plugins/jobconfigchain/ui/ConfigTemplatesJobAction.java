@@ -37,6 +37,7 @@ import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.EnumSet;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -344,12 +345,12 @@ public class ConfigTemplatesJobAction implements Action {
             int newVersion;
             try {
                 newVersion = property.addVersion(content, note, author, System.currentTimeMillis(),
-                        baseChain, resolvedContentType.name());
+                        baseChain, resolvedContentType.name(), inheritedSecretPaths(baseChain));
             } catch (IllegalArgumentException e) {
                 throw new Failure(Messages.ConfigSetPage_SaveBlocked(e.getMessage()));
             }
             if (activate) {
-                property.activate(newVersion);
+                property.activate(newVersion, inheritedSecretPaths(baseChain));
             }
             if (isNew) {
                 job.addProperty(property);
@@ -361,6 +362,22 @@ public class ConfigTemplatesJobAction implements Action {
         } catch (IOException e) {
             return SaveOutcome.error(Messages.Page_FailedToSaveJob(e.getMessage()));
         }
+    }
+
+    /**
+     * The paths the given base chain declares secret. At deploy time the secrets manifest of every base in
+     * the chain applies to the merged content, so a Job version must hold the placeholder there as well.
+     * A base that is missing or withdrawn contributes nothing here: the deploy fails loud for it anyway.
+     */
+    private Set<String> inheritedSecretPaths(List<BaseConfigReference> chain) {
+        Set<String> paths = new LinkedHashSet<>();
+        for (BaseConfigReference ref : chain) {
+            ConfigSet base = repository.findCommon(ref.getProjectKey());
+            if (base != null) {
+                paths.addAll(base.getSecretsManifest().keySet());
+            }
+        }
+        return paths;
     }
 
     /**
@@ -520,7 +537,14 @@ public class ConfigTemplatesJobAction implements Action {
             result.put("error", Messages.Page_NoSuchVersion(version));
             return result;
         }
-        property.activate(version);
+        try {
+            property.activate(version, inheritedSecretPaths(activated.getBaseChain()));
+        } catch (IllegalArgumentException e) {
+            // The version holds a real value at a path declared secret since it was saved.
+            result.put("ok", false);
+            result.put("error", e.getMessage());
+            return result;
+        }
         try {
             job.save();
         } catch (IOException e) {

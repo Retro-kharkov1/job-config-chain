@@ -90,6 +90,15 @@ public class ConfigDeploymentBindingRepository {
         writeAll(all);
     }
 
+    /**
+     * Every recorded binding, read-only, for the scan that tells an operator what a withdrawal or purge of a
+     * Config Set would break. Refused (too-new) bindings are included: their chain is still what a replay
+     * would need. Nothing is written.
+     */
+    public synchronized List<ConfigDeploymentBinding> findAll() {
+        return new ArrayList<>(loadAll());
+    }
+
     private static ConfigDeploymentBinding findIn(List<ConfigDeploymentBinding> all, String buildVersion) {
         for (ConfigDeploymentBinding binding : all) {
             if (binding.matches(buildVersion)) {

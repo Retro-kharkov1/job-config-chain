@@ -38,6 +38,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * production path - the same code a proxy call reaches.</p>
  */
 @WithJenkins
+@org.junit.jupiter.api.Tag("current")
 public class ConfigSetLifecycleUiTest {
 
     private JenkinsRule jenkins;

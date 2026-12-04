@@ -68,12 +68,18 @@ function jobItems(entries) {
   return items;
 }
 
+// Recorded deployments (build replays) that froze this Config Set; the text comes from the server.
+function bindingItems(response) {
+  return (response.bindingBuilds || []).map(function (build) { return { text: build }; });
+}
+
 function showLifecycleRefusal(titleTemplate, introKey, response) {
   var d = lifecycleStrings();
   window.ctsyncShowBlocked('deleteBlockedBanner',
       window.ctsyncFormatMessage(titleTemplate, __commonSeedData.projectKey),
       [{ intro: d[introKey], items: jobItems(response.activeJobs) },
-       { intro: d.historicalNote, items: jobItems(response.historicalJobs) }]);
+       { intro: d.historicalNote, items: jobItems(response.historicalJobs) },
+       { intro: response.bindingNote, items: bindingItems(response) }]);
 }
 
 function deleteConfigSetClicked() {
@@ -94,10 +100,14 @@ function deleteConfigSetClicked() {
         ? '\n\n' + d.historicalNote + '\n' + jobItems(r.historicalJobs)
             .map(function (item) { return item.text; }).join('\n')
         : '';
+    var bindings = r.bindingCount > 0
+        ? '\n\n' + r.bindingNote + '\n' + bindingItems(r).map(function (item) { return item.text; }).join('\n')
+        : '';
     window.ctsyncConfirmByName({
       expectedName: __commonSeedData.projectKey,
       title: window.ctsyncFormatMessage(d.deleteDialogTitle, __commonSeedData.projectKey),
-      message: window.ctsyncFormatMessage(d.deleteDialogMessage, __commonSeedData.projectKey) + historical,
+      message: window.ctsyncFormatMessage(d.deleteDialogMessage, __commonSeedData.projectKey) + historical
+          + bindings,
       okLabel: d.deleteOkLabel,
       onConfirm: function (typed) {
         proxy.deleteConfigSet(JSON.stringify({ confirmName: typed }), function (t2) {

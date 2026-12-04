@@ -90,6 +90,9 @@ public class ConfigSet implements Serializable, SchemaVersioned {
         if (projectKey.trim().isEmpty()) {
             throw new IllegalArgumentException("projectKey must not be empty");
         }
+        if (!ConfigKeyCheck.isValid(projectKey)) {
+            throw new IllegalArgumentException(Messages.ConfigKey_InvalidCharacters());
+        }
         this.role = Objects.requireNonNull(role, "role");
         if (environment != null) {
             throw new IllegalArgumentException("environment must be null for a COMMON-role ConfigSet");
@@ -375,8 +378,17 @@ public class ConfigSet implements Serializable, SchemaVersioned {
      * requires a separate, explicit pipeline run — see user-flows.md's operator rollback flows).
      */
     public void activate(int versionNumber) {
-        if (getVersion(versionNumber) == null) {
+        ConfigSetVersion target = getVersion(versionNumber);
+        if (target == null) {
             throw new IllegalArgumentException(Messages.Version_NotFound(versionNumber));
+        }
+        // A path can be declared secret after this version was saved; activating it would make the real
+        // value the live configuration again, which the save-time check cannot see.
+        String realValuePath = SecretPathCheck.firstRealValuePath(
+                target.getContentJson(), contentType, secretsManifest.keySet());
+        if (realValuePath != null) {
+            throw new IllegalArgumentException(
+                    Messages.Version_ActivateHoldsRealSecret(versionNumber, realValuePath, SecretPlaceholder.VALUE));
         }
         this.activeVersionNumber = versionNumber;
     }

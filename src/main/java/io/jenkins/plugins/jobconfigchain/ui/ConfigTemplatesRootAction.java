@@ -164,6 +164,12 @@ public class ConfigTemplatesRootAction extends ManagementLink implements Stapler
      */
     public Object getDynamic(String projectKey) {
         Jenkins.get().checkPermission(Jenkins.ADMINISTER);
+        if (!io.jenkins.plugins.jobconfigchain.model.ConfigKeyCheck.isValid(projectKey)) {
+            // The key becomes part of a file name; refuse it before any page is built for it.
+            // Returned, not thrown: Stapler renders an HttpResponse node as the answer for this segment.
+            return hudson.util.HttpResponses.error(400,
+                    io.jenkins.plugins.jobconfigchain.model.Messages.ConfigKey_InvalidCharacters());
+        }
         return new CommonConfigSetPage(projectKey, repository);
     }
 

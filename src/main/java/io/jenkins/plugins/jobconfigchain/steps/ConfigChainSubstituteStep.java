@@ -256,7 +256,7 @@ public class ConfigChainSubstituteStep extends Step {
                     resolvedBaseConfigSets = frozen.resolvedBaseConfigSets;
                     effectiveType = frozen.effectiveType;
                     ownConfigVersionNumber = targetBinding.getOwnConfigVersionNumber();
-                    String overlayPatch = overlayPatchForFrozenReplay(prop, params, ownConfigVersionNumber);
+                    String overlayPatch = overlayPatchForFrozenReplay(prop, params, ownConfigVersionNumber, job, listener);
                     effective = EffectiveConfigResolver.resolveChain(effectiveType,
                             baseContentsOf(effectiveType, frozen), overlayPatch);
                     pinned = true;
@@ -289,7 +289,7 @@ public class ConfigChainSubstituteStep extends Step {
                     resolvedBaseConfigSets = frozen.resolvedBaseConfigSets;
                     effectiveType = frozen.effectiveType;
                     ownConfigVersionNumber = ownBinding.getOwnConfigVersionNumber();
-                    String overlayPatch = overlayPatchForFrozenReplay(prop, params, ownConfigVersionNumber);
+                    String overlayPatch = overlayPatchForFrozenReplay(prop, params, ownConfigVersionNumber, job, listener);
                     effective = EffectiveConfigResolver.resolveChain(effectiveType,
                             baseContentsOf(effectiveType, frozen), overlayPatch);
                     pinned = true;
@@ -394,12 +394,23 @@ public class ConfigChainSubstituteStep extends Step {
          * binding-write time ({@code ownConfigVersionNumber == 0}).
          */
         private static String overlayPatchForFrozenReplay(JobConfigTemplateProperty prop,
-                StepSupport.EffectiveParams params, int ownConfigVersionNumber) {
-            if (params.useBase || prop == null || ownConfigVersionNumber == 0) {
+                StepSupport.EffectiveParams params, int ownConfigVersionNumber, Job<?, ?> job,
+                TaskListener listener) {
+            if (params.useBase || ownConfigVersionNumber == 0) {
                 return null;
             }
-            JobConfigTemplateVersion v = prop.getVersion(ownConfigVersionNumber);
-            return v == null ? null : v.getContentJson();
+            JobConfigTemplateVersion v = prop == null ? null : prop.getVersion(ownConfigVersionNumber);
+            if (v == null) {
+                // Warn, do not fail: a cross-Job redeploy legitimately reads this Job's own versions by
+                // number (department decision D1), so refusing here would change a protected replay
+                // path. The file is still written from the base chain alone, but never silently.
+                listener.getLogger().println("[configTemplateSync][WARN] The deployment binding records own "
+                        + "config v" + ownConfigVersionNumber + ", but Job '" + job.getFullName()
+                        + "' has no such version of its own config. The Job's override is NOT applied: the "
+                        + "target file is written from the frozen base chain alone.");
+                return null;
+            }
+            return v.getContentJson();
         }
 
         /** Bare integer -> current job's own externalizableId shape; already-"#"-shaped -> used as-is. */
@@ -438,7 +449,8 @@ public class ConfigChainSubstituteStep extends Step {
                 ConfigSet baseConfigSet = configSetRepository.findCommon(rv.getProjectKey());
                 if (baseConfigSet == null) {
                     throw new AbortException("No common Config Set found for projectKey '"
-                            + rv.getProjectKey() + "' (frozen in deployment binding for '" + identityLabel + "')");
+                            + rv.getProjectKey() + "' (frozen in deployment binding for '" + identityLabel + "')"
+                            + StepSupport.withdrawnHint(configSetRepository, rv.getProjectKey()));
                 }
                 ConfigSetVersion baseVersion =
                         baseConfigSet.getVersion(rv.getVersionNumber());

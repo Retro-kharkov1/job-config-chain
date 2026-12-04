@@ -16,6 +16,7 @@ import io.jenkins.plugins.jobconfigchain.merge.tree.TreeFormats;
 import io.jenkins.plugins.jobconfigchain.merge.tree.TreeNode;
 import io.jenkins.plugins.jobconfigchain.merge.tree.TreePaths;
 import io.jenkins.plugins.jobconfigchain.model.BaseConfigReference;
+import io.jenkins.plugins.jobconfigchain.model.ConfigKeyCheck;
 import io.jenkins.plugins.jobconfigchain.model.ConfigSet;
 import io.jenkins.plugins.jobconfigchain.model.ConfigSetDeletion;
 import io.jenkins.plugins.jobconfigchain.model.ConfigSetRole;
@@ -301,6 +302,9 @@ public abstract class ConfigSetPage {
             // reached for any key, and a save is how a Config Set comes into existence.
             return SaveOutcome.error(
                     Messages.Page_DeletedRestoreOrPurge());
+        }
+        if (!ConfigKeyCheck.isValid(projectKey)) {
+            return SaveOutcome.error(io.jenkins.plugins.jobconfigchain.model.Messages.ConfigKey_InvalidCharacters());
         }
         try {
             ConfigSet configSet = getConfigSet();
@@ -682,7 +686,14 @@ public abstract class ConfigSetPage {
             result.put("error", Messages.Page_NoSuchVersion(version));
             return result;
         }
-        configSet.activate(version);
+        try {
+            configSet.activate(version);
+        } catch (IllegalArgumentException e) {
+            // The version holds a real value at a path declared secret since it was saved.
+            result.put("ok", false);
+            result.put("error", e.getMessage());
+            return result;
+        }
         repository.save(configSet);
         result.put("ok", true);
         result.put("active", version);
@@ -775,6 +786,11 @@ public abstract class ConfigSetPage {
             return result;
         }
         ConfigSet configSet = getConfigSet();
+        if (configSet == null && !ConfigKeyCheck.isValid(projectKey)) {
+            result.put("ok", false);
+            result.put("error", io.jenkins.plugins.jobconfigchain.model.Messages.ConfigKey_InvalidCharacters());
+            return result;
+        }
         if (configSet != null) {
             // Retroactive-manifest-change gap: declaring an EXISTING path secret for the first
             // time must not silently leave a real plain-text value sitting in the already-saved active

@@ -75,9 +75,23 @@ final class StepSupport {
         ConfigSet common = repository.findCommon(configKey);
         if (common == null) {
             throw new AbortException(
-                    "[configTemplateSync] No global COMMON Config Set found for configKey '" + configKey + "'.");
+                    "[configTemplateSync] No global COMMON Config Set found for configKey '" + configKey + "'."
+                            + withdrawnHint(repository, configKey));
         }
         return common;
+    }
+
+    /**
+     * Extra sentence for a "not found" failure when the Config Set exists but is withdrawn: the repository
+     * deliberately answers a withdrawn set as missing, so without this the operator is told something
+     * untrue and does not learn that an administrator can restore it. Empty when it is genuinely absent.
+     */
+    static String withdrawnHint(ConfigSetRepository repository, String configKey) {
+        ConfigSet record = repository.findCommonIncludingDeleted(configKey);
+        if (record == null || !record.isDeleted()) {
+            return "";
+        }
+        return " " + io.jenkins.plugins.jobconfigchain.model.Messages.ConfigSet_Withdrawn(configKey);
     }
 
     /**
@@ -202,7 +216,8 @@ final class StepSupport {
         for (BaseChainResolver.ResolvedReference r : resolved) {
             if (r.configSet == null) {
                 throw new AbortException("No common Config Set found for projectKey '"
-                        + r.reference.getProjectKey() + "' (referenced by base chain)");
+                        + r.reference.getProjectKey() + "' (referenced by base chain)"
+                        + withdrawnHint(repository, r.reference.getProjectKey()));
             }
             if (r.version == null) {
                 String what = r.reference.getPinMode() == PinMode.PINNED

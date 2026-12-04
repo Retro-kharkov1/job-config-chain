@@ -285,7 +285,26 @@ public class CommonConfigSetPage extends ConfigSetPage {
         // now, the other only if somebody rolls back to an older version.
         result.put("activeJobs", active);
         result.put("historicalJobs", historical);
+        putBindingUsage(result, usage);
         return result;
+    }
+
+    /** More than this many builds are counted but not listed: the dialog is a warning, not a report. */
+    private static final int MAX_LISTED_BINDING_BUILDS = 20;
+
+    /**
+     * Recorded deployment bindings that froze this Config Set. A replay of those builds needs it, so
+     * withdrawing it warns (reversible) and purging it is refused (not reversible).
+     */
+    private static void putBindingUsage(JSONObject result, ConfigSetUsageScanner.Usage usage) {
+        List<String> builds = usage.getBindingBuilds();
+        net.sf.json.JSONArray listed = new net.sf.json.JSONArray();
+        for (String build : builds.subList(0, Math.min(builds.size(), MAX_LISTED_BINDING_BUILDS))) {
+            listed.add(build);
+        }
+        result.put("bindingBuilds", listed);
+        result.put("bindingCount", builds.size());
+        result.put("bindingNote", builds.isEmpty() ? "" : Messages.Page_BindingNote(builds.size()));
     }
 
     private JSONObject jobUsageAsJson(ConfigSetUsageScanner.JobUsage job) {

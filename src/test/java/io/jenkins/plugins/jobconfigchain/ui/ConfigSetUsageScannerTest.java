@@ -30,6 +30,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * unrelated context, for somebody who did not make the decision.</p>
  */
 @WithJenkins
+@org.junit.jupiter.api.Tag("current")
 public class ConfigSetUsageScannerTest {
 
     private JenkinsRule jenkins;

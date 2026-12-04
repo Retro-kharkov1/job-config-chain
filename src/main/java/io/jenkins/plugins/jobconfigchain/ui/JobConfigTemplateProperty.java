@@ -13,6 +13,7 @@ import io.jenkins.plugins.jobconfigchain.model.BaseConfigReference;
 import io.jenkins.plugins.jobconfigchain.model.ContentType;
 import io.jenkins.plugins.jobconfigchain.model.JobConfigTemplateVersion;
 import io.jenkins.plugins.jobconfigchain.model.SchemaMigrator;
+import io.jenkins.plugins.jobconfigchain.model.SecretPathCheck;
 import io.jenkins.plugins.jobconfigchain.model.SchemaVersioned;
 import io.jenkins.plugins.jobconfigchain.model.SchemaVersioning;
 import io.jenkins.plugins.jobconfigchain.model.SecretPlaceholder;
@@ -25,9 +26,11 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 
 /**
  * Job-scoped sibling of {@code ConfigSet} (tech-lead design contract, 2026-09-09): holds a single
@@ -174,6 +177,20 @@ public class JobConfigTemplateProperty extends JobProperty<Job<?, ?>> implements
      */
     public int addVersion(String contentJson, String note, String author, long timestampEpochMillis,
                            List<BaseConfigReference> baseChain, String contentTypeParamOrNull) {
+        return addVersion(contentJson, note, author, timestampEpochMillis, baseChain, contentTypeParamOrNull,
+                Collections.emptySet());
+    }
+
+    /**
+     * Same as the overload above, and additionally refuses a real value at any of
+     * {@code inheritedSecretPaths}: the paths the version's base chain declares secret. At deploy time the
+     * secret list of every base in the chain applies to the merged content, so an override that holds a real
+     * value there would sit at rest while the deploy quietly used the credential instead. The caller
+     * resolves the chain to its paths, because this model has no repository.
+     */
+    public int addVersion(String contentJson, String note, String author, long timestampEpochMillis,
+                           List<BaseConfigReference> baseChain, String contentTypeParamOrNull,
+                           Collection<String> inheritedSecretPaths) {
         ContentType resolvedContentType;
         if (versions.isEmpty()) {
             resolvedContentType = (contentTypeParamOrNull == null || contentTypeParamOrNull.trim().isEmpty())
@@ -181,11 +198,14 @@ public class JobConfigTemplateProperty extends JobProperty<Job<?, ?>> implements
         } else {
             resolvedContentType = contentType;
         }
-        enforceSecretPlaceholders(contentJson, resolvedContentType);
-        this.contentType = resolvedContentType;
+        enforceSecretPlaceholders(contentJson, resolvedContentType, inheritedSecretPaths);
         int nextVersionNumber = nextVersionNumber();
-        versions.add(new JobConfigTemplateVersion(nextVersionNumber, contentJson, note, author,
-                timestampEpochMillis, baseChain == null ? Collections.emptyList() : baseChain));
+        // Built before any field of this property changes: the version refuses an empty note, and a
+        // refused save must leave no trace (the content type is locked by the first saved version only).
+        JobConfigTemplateVersion version = new JobConfigTemplateVersion(nextVersionNumber, contentJson, note,
+                author, timestampEpochMillis, baseChain == null ? Collections.emptyList() : baseChain);
+        this.contentType = resolvedContentType;
+        versions.add(version);
         return nextVersionNumber;
     }
 
@@ -202,8 +222,10 @@ public class JobConfigTemplateProperty extends JobProperty<Job<?, ?>> implements
      * not the literal placeholder marker — mirrors {@code ConfigSet#enforceSecretPlaceholders}
      * exactly.
      */
-    private void enforceSecretPlaceholders(String content, ContentType type) {
-        if (secretsManifest.isEmpty()) {
+    private void enforceSecretPlaceholders(String content, ContentType type, Collection<String> inheritedSecretPaths) {
+        Set<String> secretPaths = new LinkedHashSet<>(secretsManifest.keySet());
+        secretPaths.addAll(inheritedSecretPaths);
+        if (secretPaths.isEmpty()) {
             return;
         }
         TreeNode root = TreeFormats.forType(type).parse(content);
@@ -211,7 +233,7 @@ public class JobConfigTemplateProperty extends JobProperty<Job<?, ?>> implements
             throw new IllegalArgumentException(
                     io.jenkins.plugins.jobconfigchain.model.Messages.JobProperty_ContentMustBeObject(type));
         }
-        for (String dottedPath : secretsManifest.keySet()) {
+        for (String dottedPath : secretPaths) {
             TreeNode leaf = TreePaths.get(root, dottedPath);
             if (leaf == null) {
                 continue;
@@ -229,8 +251,27 @@ public class JobConfigTemplateProperty extends JobProperty<Job<?, ?>> implements
      * {@code ConfigSet#activate} exactly.
      */
     public void activate(int versionNumber) {
-        if (getVersion(versionNumber) == null) {
+        activate(versionNumber, Collections.emptySet());
+    }
+
+    /**
+     * Same flip, refused while the version holds a real value at one of this property's own secret paths or
+     * at one of {@code inheritedSecretPaths} (the paths the version's base chain declares secret). A path
+     * can become secret after a version was saved, and activating that version would bring the real value
+     * back as the live configuration.
+     */
+    public void activate(int versionNumber, Collection<String> inheritedSecretPaths) {
+        JobConfigTemplateVersion target = getVersion(versionNumber);
+        if (target == null) {
             throw new IllegalArgumentException(io.jenkins.plugins.jobconfigchain.model.Messages.Version_NotFound(versionNumber));
+        }
+        Set<String> secretPaths = new LinkedHashSet<>(secretsManifest.keySet());
+        secretPaths.addAll(inheritedSecretPaths);
+        String realValuePath = SecretPathCheck.firstRealValuePath(target.getContentJson(), contentType, secretPaths);
+        if (realValuePath != null) {
+            throw new IllegalArgumentException(
+                    io.jenkins.plugins.jobconfigchain.model.Messages.Version_ActivateHoldsRealSecret(
+                            versionNumber, realValuePath, SecretPlaceholder.VALUE));
         }
         this.activeVersionNumber = versionNumber;
     }

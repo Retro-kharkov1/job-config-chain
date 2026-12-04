@@ -20,6 +20,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * pure model/property logic, matching this project's own testing convention (see
  * {@code ConfigSetTest}).
  */
+@org.junit.jupiter.api.Tag("current")
 public class JobConfigTemplatePropertyTest {
 
     @Test

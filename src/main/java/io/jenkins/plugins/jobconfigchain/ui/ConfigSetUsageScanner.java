@@ -2,7 +2,10 @@ package io.jenkins.plugins.jobconfigchain.ui;
 
 import hudson.model.Job;
 import io.jenkins.plugins.jobconfigchain.model.BaseConfigReference;
+import io.jenkins.plugins.jobconfigchain.model.ConfigDeploymentBinding;
 import io.jenkins.plugins.jobconfigchain.model.JobConfigTemplateVersion;
+import io.jenkins.plugins.jobconfigchain.model.ResolvedBaseVersion;
+import io.jenkins.plugins.jobconfigchain.persistence.ConfigDeploymentBindingRepository;
 import jenkins.model.Jenkins;
 
 import java.util.ArrayList;
@@ -78,9 +81,19 @@ public final class ConfigSetUsageScanner {
     public static final class Usage {
 
         private final List<JobUsage> jobs;
+        private final List<String> bindingBuilds;
 
-        Usage(List<JobUsage> jobs) {
+        Usage(List<JobUsage> jobs, List<String> bindingBuilds) {
             this.jobs = Collections.unmodifiableList(new ArrayList<>(jobs));
+            this.bindingBuilds = Collections.unmodifiableList(new ArrayList<>(bindingBuilds));
+        }
+
+        /**
+         * The builds whose recorded deployment binding froze a version of this Config Set. A replay of
+         * any of them reads that version, and fails once the Config Set is withdrawn or purged.
+         */
+        public List<String> getBindingBuilds() {
+            return bindingBuilds;
         }
 
         public List<JobUsage> getJobs() {
@@ -114,9 +127,13 @@ public final class ConfigSetUsageScanner {
             return !getActiveJobs().isEmpty();
         }
 
-        /** Purge is refused for any reference at all, because nothing survives it to be repaired. */
+        /**
+         * Purge is refused for any reference at all, because nothing survives it to be repaired. A recorded
+         * binding counts: replaying that build would fail for good. Withdrawal, being reversible, only warns
+         * about bindings (the replay works again after a restore) and does not block on them.
+         */
         public boolean blocksPurge() {
-            return !jobs.isEmpty();
+            return !jobs.isEmpty() || !bindingBuilds.isEmpty();
         }
     }
 
@@ -129,16 +146,28 @@ public final class ConfigSetUsageScanner {
         for (Job<?, ?> job : Jenkins.get().allItems(Job.class)) {
             jobs.add(job);
         }
-        return scan(projectKey, jobs);
+        return scan(projectKey, jobs, new ConfigDeploymentBindingRepository().findAll());
     }
 
     /**
      * Scans the given Jobs. This overload exists so the whole rule is unit-testable without
      * standing up a Jenkins instance — the policy above is the part most worth pinning with tests,
-     * and it should not require a controller to exercise.
+     * and it should not require a controller to exercise. It sees no deployment bindings.
      */
     public static Usage scan(String projectKey, Iterable<? extends Job<?, ?>> jobs) {
+        return scan(projectKey, jobs, Collections.emptyList());
+    }
+
+    /** Scans the given Jobs and the given recorded deployment bindings. */
+    public static Usage scan(String projectKey, Iterable<? extends Job<?, ?>> jobs,
+                             Iterable<ConfigDeploymentBinding> bindings) {
         Objects.requireNonNull(projectKey, "projectKey");
+        List<String> bindingBuilds = new ArrayList<>();
+        for (ConfigDeploymentBinding binding : bindings) {
+            if (bindingReferencesKey(binding, projectKey)) {
+                bindingBuilds.add(binding.getBuildVersion());
+            }
+        }
         List<JobUsage> found = new ArrayList<>();
         for (Job<?, ?> job : jobs) {
             JobConfigTemplateProperty property = job.getProperty(JobConfigTemplateProperty.class);
@@ -160,7 +189,20 @@ public final class ConfigSetUsageScanner {
                 found.add(new JobUsage(job.getFullName(), job.getUrl(), referencing, activeReferences));
             }
         }
-        return new Usage(found);
+        return new Usage(found, bindingBuilds);
+    }
+
+    private static boolean bindingReferencesKey(ConfigDeploymentBinding binding, String projectKey) {
+        List<ResolvedBaseVersion> chain = binding.getResolvedBaseChain();
+        if (chain == null) {
+            return false;
+        }
+        for (ResolvedBaseVersion resolved : chain) {
+            if (projectKey.equals(resolved.getProjectKey())) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private static boolean referencesKey(JobConfigTemplateVersion version, String projectKey) {
