@@ -4,12 +4,14 @@
 #   a  snapshot, plugin build, jenkins image and start (stack-up.sh), then delete-config.spec.ts
 #   b  reuse the stack of part a, then ui-close-window.spec.ts, describe "common Config Set page"
 #   c  reuse the stack of part a, then ui-close-window.spec.ts, describes "env page", "job page", "root list and Jenkins shell"
+#   f1 reuse the stack of part a, then the MVP 5 F1 specs (UI-47 to UI-52): f1-activation, f1-compare, f1-diff-mode,
+#      f1-layout, f1-validation, f1-monaco-theme, tests tagged @current. The reused snapshot must be built from the sha under test.
 # Run output goes to artifacts/e2e-run-mvp2/<part> (git-ignored). Every stage prints a timestamped line.
 # The job wrapper removes the containers its job started at exit; parts b and c start jenkins again from the image
 # that part a built when it is not running (STACK_REUSE=1), so they work either way.
 set -euo pipefail
 
-PART="${1:?usage: job-run-mvp2.sh a|b|c}"
+PART="${1:?usage: job-run-mvp2.sh a|b|c|b33|f1}"
 LIVE="C:/Repos/Retro-kharkov1/config-template-sync"
 DIR="${LIVE}/e2e/delete-config"
 log() { echo "$(date -u +%H:%M:%SZ) ==> $*"; }
@@ -19,6 +21,7 @@ case "${PART}" in
   b) export E2E_SPEC="ui-close-window.spec.ts -g 'common Config Set page'"; export STACK_REUSE=1 ;;
   b33) export E2E_SPEC="ui-close-window.spec.ts -g 'BUG-02 @current'"; export STACK_REUSE=1 ;;
   c) export E2E_SPEC="ui-close-window.spec.ts -g 'env page|job page|root list and Jenkins shell'"; export STACK_REUSE=1 ;;
+  f1) export E2E_SPEC="f1-activation.spec.ts f1-compare.spec.ts f1-diff-mode.spec.ts f1-layout.spec.ts f1-validation.spec.ts f1-monaco-theme.spec.ts --grep @current"; export STACK_REUSE=1 ;;
   *) echo "unknown part ${PART}"; exit 2 ;;
 esac
 export E2E_EVIDENCE_DIR="${LIVE}/artifacts/e2e-run-mvp2/${PART}"
