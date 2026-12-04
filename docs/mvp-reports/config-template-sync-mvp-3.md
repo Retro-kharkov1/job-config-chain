@@ -4,9 +4,9 @@
 |---|---|
 | product | config-template-sync |
 | mvp | MVP 3 |
-| status | draft |
-| merge_sha | <TBD> |
-| merge_date | <TBD> |
+| status | complete |
+| merge_sha | 7d5fd56fc4c5b258fedb42054c8704e34dd770da |
+| merge_date | 2026-12-04 |
 | delivered | 3 |
 | deferred | 0 |
 
@@ -20,7 +20,7 @@
 
 ## Owner section (Russian)
 
-stand: <TBD after merge>
+stand: up 7d5fd56
 
 Стенд: http://localhost:28080 (Jenkins) — обновляется на месте после слияния, с установленным плагином. Вход не нужен: экрана входа на стенде нет.
 Тестовые логины не заведены; пароли не используются, хранилище паролей не применяется.
@@ -43,14 +43,20 @@ stand: <TBD after merge>
 
 ## What moved and why
 
-none: all three items of MVP 3 are delivered in this report, nothing left the MVP.
+All three items of MVP 3 are delivered in this report; nothing planned for MVP 3 left it. Two findings of the close window go to the first phase of the next MVP:
+
+| Title | Moved to | Reason | Sha or date that allowed the move |
+|---|---|---|---|
+| One code-hygiene unit test fails on the merged code: a configuration set file name field is flagged as a possible stored secret; it is a file name, not a secret | the first phase of the next MVP (MVP 4) | found in the close window, not a blocker: it does not change how the plugin works | 2026-12-04 |
+| The stand update fell back to a build without unit tests after a time limit and did not report the failing test | the first phase of the next MVP (MVP 4) | found in the close window, not a blocker | 2026-12-04 |
 
 ## Close-window results
 
 - Browser part a, rebuilt at 963d430 (delete, restore, purge): 1 of 1 passed.
 - Browser padding check: 1 of 1 passed: every secrets manifest button has the standard Jenkins button padding.
 - Browser part a at 1346c50, screenshot location check: 1 of 1 passed; the screenshots were saved with the run's results, and the user guide images in the repository are unchanged.
-- Stand build and start evidence: <TBD stand>.
+- Stand build and start check at the development tip a6f8402: build ok, start green.
+- Owner stand updated in place at 7d5fd56 (http://localhost:28080): seven of seven checks passed, including the check that the web port and the build node connection port are published only on the local address (127.0.0.1:28080 and 127.0.0.1:58000). The stand image was built without the unit tests: one code-hygiene unit test fails on the merged code (see What moved and why); the same test was already failing at the MVP 2 stand update.
 
 ## Findings for the owner's choice
 
@@ -66,5 +72,5 @@ Carried over from MVP 2; F1 is still open there.
 |---|---|
 | items by state (open, in progress, review, done, closed) | done 3; open 0; in progress 0; review 0; closed 0 |
 | deferred | 0 |
-| moved, per reason | 0 |
-| run, review and verification findings, per kind | 1 open row (checks not yet recorded as passed, carried from MVP 2); browser part a 1 of 1 passed |
+| moved, per reason | 2 (found in the close window, not a blocker) |
+| run, review and verification findings, per kind | 1 open row (checks not yet recorded as passed, carried from MVP 2); 2 close-window findings moved to MVP 4 (failing code-hygiene unit test 1; stand build without unit tests not reported 1); browser runs 3 of 3 passed; owner stand 7 of 7 checks passed |
