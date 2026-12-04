@@ -2,7 +2,7 @@
 # stage-2 Jenkins image as docker/test-jenkins/Dockerfile, but skips stage 1 (which runs
 # `mvn -B clean verify` inside the image build) entirely. This repo's hard rule forbids
 # compiling/testing the plugin on this local machine; the actual plugin .hpi always comes
-# from a tower-docker build and is injected at container-start time by
+# from a build on the dedicated Docker build host and is injected at container-start time by
 # docker-compose.override.yml's bind mount + entrypoint script, not baked into this image.
 FROM jenkins/jenkins:lts-jdk21
 

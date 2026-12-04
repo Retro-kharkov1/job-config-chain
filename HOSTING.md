@@ -66,7 +66,7 @@ Sources verified current as of 2026-09 (fetched directly, not from training-data
    later is necessary to build this plugin" when run under JDK 17, confirmed by an actual failing
    build; `<maven.compiler.release>17</maven.compiler.release>` stays the *target* bytecode level,
    JDK 21 is only required to *run* Maven/the hpi-plugin itself. Built and verified green on
-   tower-docker (`./docker-build.sh`) — see the repo's build history for the exact run.
+   the dedicated Docker build host (`./docker-build.sh`) — see the repo's build history for the exact run.
 2. ~~**No `Jenkinsfile` yet.**~~ **Closed 2026-09-16.** A root `Jenkinsfile` calling `buildPlugin()`
    from `jenkins-infra/pipeline-library` now exists, modeled on current real `jenkinsci`-hosted
    plugins (`jenkinsci/git-plugin`, `jenkinsci/credentials-plugin`). It has no effect until the
