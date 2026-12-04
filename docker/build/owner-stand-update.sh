@@ -6,8 +6,10 @@
 # 1. Tree check (read-only): HEAD's tree must equal the merge sha's tree except for this script (committing the
 #    sha edit moves HEAD past the dev tip), and no tracked change.
 # 2. Build: docker compose -p config-template-sync -f docker-compose.yml -f docker/build/compose.owner-stand.yml build jenkins
-#    Full Dockerfile default (mvn -B clean verify, no MAVEN_ARGS). If the build exceeds BUILD_CEILING_S it is
-#    repeated once with MAVEN_ARGS=-DskipTests (the changed input) and the table says so.
+#    Full Dockerfile default (mvn -B clean verify, no MAVEN_ARGS); its output is kept in BUILD_LOG. If the build
+#    exceeds BUILD_CEILING_S, that output is searched for failed unit tests first: any failure stops RED (running
+#    stand untouched, failing tests named in the summary). Only when no failed test is seen is it repeated once with
+#    MAVEN_ARGS=-DskipTests, and the summary says the image was built without unit tests and why.
 # 3. Revision label of the built image must equal the merge sha.
 # 4. Recreate only jenkins: up -d --no-deps --no-build --pull never --wait.
 # 5. Plugin sync: the official image copies a baked plugin into a populated jenkins_home only when absent, so the
@@ -24,10 +26,15 @@ WAIT_TIMEOUT_S=900
 BASE_URL="http://localhost:28080"
 SUMMARY_DIR="artifacts/owner-stand-update"
 SUMMARY="$SUMMARY_DIR/summary.txt"
+BUILD_LOG="$SUMMARY_DIR/build.log"
 
 log() { echo "[owner-stand-update] $*" >&2; }
 red() { log "RED: $*"; exit 1; }
 dc() { docker compose -p "$PROJECT" "${FILES[@]}" "$@"; }
+failed_tests() { # surefire failure lines of the kept build output; empty when none
+  [ -f "$BUILD_LOG" ] || return 0
+  grep -E 'Tests run:.*(Failures|Errors): *[1-9]|<<< (FAILURE|ERROR)!' "$BUILD_LOG" | head -n 40
+}
 
 [ -f docker-compose.yml ] || red "run from the repository root: docker-compose.yml not found"
 mkdir -p "$SUMMARY_DIR" || red "cannot create $SUMMARY_DIR"
@@ -44,6 +51,9 @@ export OWNER_STAND_SHA="$MERGE_SHA"
 export OWNER_STAND_IMAGE="config-template-sync-jenkins:${MERGE_SHA}"
 export OWNER_MAVEN_ARGS="${MAVEN_ARGS:-}"
 MAVEN_NOTE="MAVEN_ARGS='${OWNER_MAVEN_ARGS}' (empty = full Dockerfile default, mvn -B clean verify)"
+case "$OWNER_MAVEN_ARGS" in
+  *skipTests*|*maven.test.skip*) MAVEN_NOTE="MAVEN_ARGS='${OWNER_MAVEN_ARGS}': UNIT TESTS SKIPPED in this image. Reason: MAVEN_ARGS was set by the caller in the environment" ;;
+esac
 
 # Self-check of names.
 RENDERED="$(dc config)" || red "compose config failed"
@@ -56,14 +66,25 @@ if docker image inspect "$OWNER_STAND_IMAGE" >/dev/null 2>&1; then
   MAVEN_NOTE="build skipped, sha-tagged image already present"
   RC=0
 else
-  log "building $OWNER_STAND_IMAGE ($MAVEN_NOTE), ceiling ${BUILD_CEILING_S}s"
-  timeout "$BUILD_CEILING_S" docker compose -p "$PROJECT" "${FILES[@]}" build jenkins >&2
-  RC=$?
+  log "building $OWNER_STAND_IMAGE ($MAVEN_NOTE), ceiling ${BUILD_CEILING_S}s; output kept in $BUILD_LOG"
+  timeout "$BUILD_CEILING_S" docker compose -p "$PROJECT" "${FILES[@]}" build jenkins 2>&1 | tee "$BUILD_LOG" >&2
+  RC=${PIPESTATUS[0]}
 fi
 if [ "$RC" -eq 124 ]; then
-  log "full build exceeded ${BUILD_CEILING_S}s; repeating once with MAVEN_ARGS=-DskipTests"
+  FAILED_TESTS="$(failed_tests)"
+  if [ -n "$FAILED_TESTS" ]; then
+    {
+      echo "owner stand update to $MERGE_SHA"
+      echo "result: RED, running stand untouched (nothing recreated)"
+      echo "unit tests failed in the full build, which exceeded ${BUILD_CEILING_S}s (build output: $BUILD_LOG):"
+      printf '%s\n' "$FAILED_TESTS"
+    } > "$SUMMARY"
+    cat "$SUMMARY" >&2
+    red "unit tests failed in the full build (named in $SUMMARY); not repeated with -DskipTests, running stand untouched"
+  fi
+  log "full build exceeded ${BUILD_CEILING_S}s with no failed test in its output; repeating once with MAVEN_ARGS=-DskipTests"
   export OWNER_MAVEN_ARGS="-DskipTests"
-  MAVEN_NOTE="MAVEN_ARGS=-DskipTests (full build exceeded ${BUILD_CEILING_S}s ceiling; tests already green in the MVP 3 close)"
+  MAVEN_NOTE="MAVEN_ARGS=-DskipTests: UNIT TESTS NOT RUN in this image. Reason: the full build exceeded the ${BUILD_CEILING_S}s ceiling; its output showed no failed test (grep of $BUILD_LOG), the rest of the suite never ran"
   dc build jenkins >&2 || red "stand build failed (skipTests retry), running stand untouched"
 elif [ "$RC" -ne 0 ]; then
   red "stand build failed (exit $RC), running stand untouched"
