@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # In-place update of the OWNER stand (compose project config-template-sync, http://localhost:28080) to the
-# MVP 1 merge sha. Run with the repository root as the working directory (fleet job, heavy_docker).
+# merge sha set in MERGE_SHA (MVP 2: main 161eb05, tree-equal dev 6086748). Run with the repository root as the working directory (fleet job, heavy_docker).
 #
 # Never: down, volume removal, --remove-orphans, prune. The jenkins_home volume is kept.
 # 1. Tree check (read-only): HEAD's tree must equal the merge sha's tree, and no tracked change.
@@ -15,7 +15,7 @@
 # 6. Acceptance table.
 set -uo pipefail
 
-MERGE_SHA="9a84370e91354fa3d32240b637127e56041eb8be"
+MERGE_SHA="161eb053ca193840ba0b3941e86e60ed280e3919"
 PROJECT="config-template-sync"
 FILES=(-f docker-compose.yml -f docker/build/compose.owner-stand.yml)
 BUILD_CEILING_S=1000
@@ -37,7 +37,7 @@ HEAD_TREE="$(git rev-parse 'HEAD^{tree}')" || red "git rev-parse HEAD tree faile
 MERGE_TREE="$(git rev-parse "${MERGE_SHA}^{tree}")" || red "merge sha ${MERGE_SHA} not found"
 log "HEAD $HEAD_SHA tree $HEAD_TREE; merge $MERGE_SHA tree $MERGE_TREE"
 [ "$HEAD_TREE" = "$MERGE_TREE" ] || red "HEAD tree $HEAD_TREE differs from merge tree $MERGE_TREE: stop"
-git diff --quiet HEAD -- || red "tracked files differ from HEAD; the build needs the committed tree"
+git diff --quiet HEAD -- . ':(exclude)docker/build/owner-stand-update.sh' || red "tracked files differ from HEAD; the build needs the committed tree"
 
 export OWNER_STAND_SHA="$MERGE_SHA"
 export OWNER_STAND_IMAGE="config-template-sync-jenkins:${MERGE_SHA}"
@@ -62,7 +62,7 @@ fi
 if [ "$RC" -eq 124 ]; then
   log "full build exceeded ${BUILD_CEILING_S}s; repeating once with MAVEN_ARGS=-DskipTests"
   export OWNER_MAVEN_ARGS="-DskipTests"
-  MAVEN_NOTE="MAVEN_ARGS=-DskipTests (full build exceeded ${BUILD_CEILING_S}s ceiling; tests already green 1025/0)"
+  MAVEN_NOTE="MAVEN_ARGS=-DskipTests (full build exceeded ${BUILD_CEILING_S}s ceiling; tests already green in the MVP 2 close)"
   dc build jenkins >&2 || red "stand build failed (skipTests retry), running stand untouched"
 elif [ "$RC" -ne 0 ]; then
   red "stand build failed (exit $RC), running stand untouched"
@@ -171,6 +171,14 @@ case "$CC_CODE" in
   200|403) row "GET $BASE_URL/manage/configChains/" PASS "HTTP $CC_CODE" ;;
   *) row "GET $BASE_URL/manage/configChains/" FAIL "HTTP $CC_CODE" ;;
 esac
+
+PORT_28080="$(docker port "$NEW_ID" 8080/tcp 2>/dev/null)"
+PORT_58000="$(docker port "$NEW_ID" 50000/tcp 2>/dev/null)"
+if [ "$PORT_28080" = "127.0.0.1:28080" ] && [ "$PORT_58000" = "127.0.0.1:58000" ]; then
+  row "published ports bound to 127.0.0.1 only" PASS "8080->$PORT_28080; 50000->$PORT_58000"
+else
+  row "published ports bound to 127.0.0.1 only" FAIL "8080->'${PORT_28080}' 50000->'${PORT_58000}' (expected 127.0.0.1:28080 and 127.0.0.1:58000 only)"
+fi
 
 RUN_IMAGE_ID="$(docker inspect "$NEW_ID" --format '{{.Image}}' 2>/dev/null)"
 RUN_REV="$(docker image inspect "$RUN_IMAGE_ID" --format '{{index .Config.Labels "org.opencontainers.image.revision"}}' 2>/dev/null)"
