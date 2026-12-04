@@ -1,0 +1,35 @@
+<?xml version='1.1' encoding='UTF-8'?>
+<io.jenkins.plugins.jobconfigchain.model.ConfigSet>
+  <projectKey>up-a</projectKey>
+  <role>COMMON</role>
+  <displayName>Common</displayName>
+  <secretsManifest class="linked-hash-map"/>
+  <versions>
+    <io.jenkins.plugins.jobconfigchain.model.ConfigSetVersion>
+      <versionNumber>1</versionNumber>
+      <contentJson>{&quot;Db&quot;:{&quot;Host&quot;:&quot;a1-host&quot;}}</contentJson>
+      <note>first</note>
+      <author>release-0.1.2</author>
+      <timestampEpochMillis>1</timestampEpochMillis>
+      <baseChain class="java.util.Collections$UnmodifiableRandomAccessList" resolves-to="java.util.Collections$UnmodifiableList">
+        <c class="list"/>
+        <list reference="../c"/>
+      </baseChain>
+      <explicitlyStandalone>false</explicitlyStandalone>
+    </io.jenkins.plugins.jobconfigchain.model.ConfigSetVersion>
+    <io.jenkins.plugins.jobconfigchain.model.ConfigSetVersion>
+      <versionNumber>2</versionNumber>
+      <contentJson>{&quot;Db&quot;:{&quot;Host&quot;:&quot;a2-host&quot;}}</contentJson>
+      <note>second</note>
+      <author>release-0.1.2</author>
+      <timestampEpochMillis>2</timestampEpochMillis>
+      <baseChain class="java.util.Collections$UnmodifiableRandomAccessList" resolves-to="java.util.Collections$UnmodifiableList">
+        <c class="list"/>
+        <list reference="../c"/>
+      </baseChain>
+      <explicitlyStandalone>false</explicitlyStandalone>
+    </io.jenkins.plugins.jobconfigchain.model.ConfigSetVersion>
+  </versions>
+  <activeVersionNumber>2</activeVersionNumber>
+  <contentType>JSON</contentType>
+</io.jenkins.plugins.jobconfigchain.model.ConfigSet>

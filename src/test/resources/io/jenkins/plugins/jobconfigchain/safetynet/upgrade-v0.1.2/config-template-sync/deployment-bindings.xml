@@ -1,0 +1,21 @@
+<?xml version='1.1' encoding='UTF-8'?>
+<list>
+  <io.jenkins.plugins.jobconfigchain.model.ConfigDeploymentBinding>
+    <buildVersion>up-job#7</buildVersion>
+    <resolvedBaseChain class="java.util.Collections$UnmodifiableRandomAccessList" resolves-to="java.util.Collections$UnmodifiableList">
+      <c class="list">
+        <io.jenkins.plugins.jobconfigchain.model.ResolvedBaseVersion>
+          <projectKey>up-a</projectKey>
+          <versionNumber>1</versionNumber>
+        </io.jenkins.plugins.jobconfigchain.model.ResolvedBaseVersion>
+        <io.jenkins.plugins.jobconfigchain.model.ResolvedBaseVersion>
+          <projectKey>up-b</projectKey>
+          <versionNumber>1</versionNumber>
+        </io.jenkins.plugins.jobconfigchain.model.ResolvedBaseVersion>
+      </c>
+      <list reference="../c"/>
+    </resolvedBaseChain>
+    <ownConfigVersionNumber>1</ownConfigVersionNumber>
+    <deployedAtUtcEpochMillis>1</deployedAtUtcEpochMillis>
+  </io.jenkins.plugins.jobconfigchain.model.ConfigDeploymentBinding>
+</list>
