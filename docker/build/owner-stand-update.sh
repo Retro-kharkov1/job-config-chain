@@ -42,8 +42,8 @@ git diff --quiet HEAD -- . ':(exclude)docker/build/owner-stand-update.sh' || red
 
 export OWNER_STAND_SHA="$MERGE_SHA"
 export OWNER_STAND_IMAGE="config-template-sync-jenkins:${MERGE_SHA}"
-export OWNER_MAVEN_ARGS=""
-MAVEN_NOTE="full Dockerfile default (mvn -B clean verify, no MAVEN_ARGS)"
+export OWNER_MAVEN_ARGS="${MAVEN_ARGS:-}"
+MAVEN_NOTE="MAVEN_ARGS='${OWNER_MAVEN_ARGS}' (empty = full Dockerfile default, mvn -B clean verify)"
 
 # Self-check of names.
 RENDERED="$(dc config)" || red "compose config failed"
@@ -173,8 +173,8 @@ case "$CC_CODE" in
   *) row "GET $BASE_URL/manage/configChains/" FAIL "HTTP $CC_CODE" ;;
 esac
 
-PORT_28080="$(docker port "$NEW_ID" 8080/tcp 2>/dev/null)"
-PORT_58000="$(docker port "$NEW_ID" 50000/tcp 2>/dev/null)"
+PORT_28080="$(docker inspect "$NEW_ID" --format '{{with index .NetworkSettings.Ports "8080/tcp"}}{{(index . 0).HostIp}}:{{(index . 0).HostPort}}{{end}}' 2>/dev/null)"
+PORT_58000="$(docker inspect "$NEW_ID" --format '{{with index .NetworkSettings.Ports "50000/tcp"}}{{(index . 0).HostIp}}:{{(index . 0).HostPort}}{{end}}' 2>/dev/null)"
 if [ "$PORT_28080" = "127.0.0.1:28080" ] && [ "$PORT_58000" = "127.0.0.1:58000" ]; then
   row "published ports bound to 127.0.0.1 only" PASS "8080->$PORT_28080; 50000->$PORT_58000"
 else
