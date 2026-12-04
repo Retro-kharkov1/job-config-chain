@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
 # In-place update of the OWNER stand (compose project config-template-sync, http://localhost:28080) to the
-# merge sha set in MERGE_SHA (MVP 2: main 161eb05, tree-equal dev 6086748). Run with the repository root as the working directory (fleet job, heavy_docker).
+# merge sha set in MERGE_SHA (MVP 3: main 7d5fd56, dev tip a6f8402). Run with the repository root as the working directory (fleet job, heavy_docker).
 #
 # Never: down, volume removal, --remove-orphans, prune. The jenkins_home volume is kept.
-# 1. Tree check (read-only): HEAD's tree must equal the merge sha's tree, and no tracked change.
+# 1. Tree check (read-only): HEAD's tree must equal the merge sha's tree except for this script (committing the
+#    sha edit moves HEAD past the dev tip), and no tracked change.
 # 2. Build: docker compose -p config-template-sync -f docker-compose.yml -f docker/build/compose.owner-stand.yml build jenkins
 #    Full Dockerfile default (mvn -B clean verify, no MAVEN_ARGS). If the build exceeds BUILD_CEILING_S it is
 #    repeated once with MAVEN_ARGS=-DskipTests (the changed input) and the table says so.
@@ -15,7 +16,7 @@
 # 6. Acceptance table.
 set -uo pipefail
 
-MERGE_SHA="161eb053ca193840ba0b3941e86e60ed280e3919"
+MERGE_SHA="7d5fd56fc4c5b258fedb42054c8704e34dd770da"
 PROJECT="config-template-sync"
 FILES=(-f docker-compose.yml -f docker/build/compose.owner-stand.yml)
 BUILD_CEILING_S=1000
@@ -36,7 +37,7 @@ HEAD_SHA="$(git rev-parse HEAD)" || red "git rev-parse HEAD failed"
 HEAD_TREE="$(git rev-parse 'HEAD^{tree}')" || red "git rev-parse HEAD tree failed"
 MERGE_TREE="$(git rev-parse "${MERGE_SHA}^{tree}")" || red "merge sha ${MERGE_SHA} not found"
 log "HEAD $HEAD_SHA tree $HEAD_TREE; merge $MERGE_SHA tree $MERGE_TREE"
-[ "$HEAD_TREE" = "$MERGE_TREE" ] || red "HEAD tree $HEAD_TREE differs from merge tree $MERGE_TREE: stop"
+git diff --quiet "$MERGE_SHA" HEAD -- . ':(exclude)docker/build/owner-stand-update.sh' || red "HEAD tree $HEAD_TREE differs from merge tree $MERGE_TREE outside this script: stop"
 git diff --quiet HEAD -- . ':(exclude)docker/build/owner-stand-update.sh' || red "tracked files differ from HEAD; the build needs the committed tree"
 
 export OWNER_STAND_SHA="$MERGE_SHA"
@@ -62,7 +63,7 @@ fi
 if [ "$RC" -eq 124 ]; then
   log "full build exceeded ${BUILD_CEILING_S}s; repeating once with MAVEN_ARGS=-DskipTests"
   export OWNER_MAVEN_ARGS="-DskipTests"
-  MAVEN_NOTE="MAVEN_ARGS=-DskipTests (full build exceeded ${BUILD_CEILING_S}s ceiling; tests already green in the MVP 2 close)"
+  MAVEN_NOTE="MAVEN_ARGS=-DskipTests (full build exceeded ${BUILD_CEILING_S}s ceiling; tests already green in the MVP 3 close)"
   dc build jenkins >&2 || red "stand build failed (skipTests retry), running stand untouched"
 elif [ "$RC" -ne 0 ]; then
   red "stand build failed (exit $RC), running stand untouched"
