@@ -6,6 +6,8 @@
 #   c  reuse the stack of part a, then ui-close-window.spec.ts, describes "env page", "job page", "root list and Jenkins shell"
 #   f1 reuse the stack of part a, then the MVP 5 F1 specs (UI-47 to UI-52): f1-activation, f1-compare, f1-diff-mode,
 #      f1-layout, f1-validation, f1-monaco-theme, tests tagged @current. The reused snapshot must be built from the sha under test.
+#   readme reuse the stack of part a, then delete-config.spec.ts with GUIDE_SHOTS=1: rewrites the tracked docs/user-guide
+#      images that this spec produces (MVP 5 phase 4, UI-53)
 # Run output goes to artifacts/e2e-run-mvp2/<part> (git-ignored). Every stage prints a timestamped line.
 # The job wrapper removes the containers its job started at exit; parts b and c start jenkins again from the image
 # that part a built when it is not running (STACK_REUSE=1), so they work either way.
@@ -22,6 +24,7 @@ case "${PART}" in
   b33) export E2E_SPEC="ui-close-window.spec.ts -g 'BUG-02 @current'"; export STACK_REUSE=1 ;;
   c) export E2E_SPEC="ui-close-window.spec.ts -g 'env page|job page|root list and Jenkins shell'"; export STACK_REUSE=1 ;;
   f1) export E2E_SPEC="f1-activation.spec.ts f1-compare.spec.ts f1-diff-mode.spec.ts f1-layout.spec.ts f1-validation.spec.ts f1-monaco-theme.spec.ts --grep @current"; export STACK_REUSE=1 ;;
+  readme) export E2E_SPEC="delete-config.spec.ts"; export STACK_REUSE=1; export GUIDE_SHOTS=1 ;;
   *) echo "unknown part ${PART}"; exit 2 ;;
 esac
 export E2E_EVIDENCE_DIR="${LIVE}/artifacts/e2e-run-mvp2/${PART}"
