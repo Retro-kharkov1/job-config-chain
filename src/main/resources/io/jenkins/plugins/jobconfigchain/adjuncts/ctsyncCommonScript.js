@@ -547,7 +547,7 @@ function buildSecretRowElement(entry) {
 
 function switchToEditMode() {
   if (editMode) { return; }
-  if (diffEditor) { diffEditor.dispose(); diffEditor = null; }
+  if (diffEditor) { ctsyncDisposeDiffEditor(diffEditor); diffEditor = null; }
   if (editor) { editor.dispose(); editor = null; }
   editor = monaco.editor.create(document.getElementById('monacoEditor'), {
     value: lastEditContent,
@@ -587,23 +587,12 @@ function selectHistoryRow(version) {
 }
 
 function enterCompareMode(version, versionContent) {
-  if (editor) {
-    lastEditContent = editor.getValue();
-    editor.dispose();
-    editor = null;
-  }
+  // Already comparing: only the version pane changes; the diff editor and draft pane stay (BUG-51).
   if (diffEditor) {
-    diffEditor.dispose();
-    diffEditor = null;
+    ctsyncSwapDiffModified(diffEditor, versionContent, languageForType(currentContentType));
+  } else {
+    openCompareEditor(versionContent);
   }
-  var draftModel = monaco.editor.createModel(lastEditContent, languageForType(currentContentType));
-  var versionModel = monaco.editor.createModel(versionContent, languageForType(currentContentType));
-  diffEditor = monaco.editor.createDiffEditor(document.getElementById('monacoEditor'), {
-    readOnly: true,
-    automaticLayout: true,
-    renderSideBySide: true
-  });
-  diffEditor.setModel({ original: draftModel, modified: versionModel });
   editMode = false;
   generateMode = false;
   selectedCompareVersion = version;
@@ -616,6 +605,23 @@ function enterCompareMode(version, versionContent) {
   ctsyncSetHidden(document.getElementById('compareBanner'), false);
   ctsyncSetHidden(document.getElementById('generateBanner'), true);
   ctsyncSetHidden(document.getElementById('generateCopyRow'), true);
+}
+
+// First entry into compare mode from edit mode: replaces the single editor with a diff editor.
+function openCompareEditor(versionContent) {
+  if (editor) {
+    lastEditContent = editor.getValue();
+    editor.dispose();
+    editor = null;
+  }
+  var draftModel = monaco.editor.createModel(lastEditContent, languageForType(currentContentType));
+  var versionModel = monaco.editor.createModel(versionContent, languageForType(currentContentType));
+  diffEditor = monaco.editor.createDiffEditor(document.getElementById('monacoEditor'), {
+    readOnly: true,
+    automaticLayout: true,
+    renderSideBySide: true
+  });
+  diffEditor.setModel({ original: draftModel, modified: versionModel });
 }
 
 // Accepts the version currently being compared into the draft and returns to edit mode.
@@ -656,7 +662,7 @@ function switchToGenerateMode() {
       return;
     }
     if (editor) { lastEditContent = editor.getValue(); editor.dispose(); editor = null; }
-    if (diffEditor) { diffEditor.dispose(); diffEditor = null; }
+    if (diffEditor) { ctsyncDisposeDiffEditor(diffEditor); diffEditor = null; }
     // `template` is already serialized text in the resolved contentType, not a
     // nested JSON object — the client sets it directly into the model rather than
     // JSON.stringify-ing it.

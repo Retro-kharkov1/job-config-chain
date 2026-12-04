@@ -17,6 +17,26 @@ function ctsyncToggleHidden(el) {
   ctsyncSetHidden(el, !el.classList.contains(CTSYNC_HIDDEN_CLASS));
 }
 
+/* ---- Monaco diff-editor lifecycle (BUG-51) ----
+   Monaco never destroys a model handed to setModel: not when another model replaces it, and not when
+   the diff editor is disposed. Every model a compare creates is therefore disposed here by the plugin.
+   A swap keeps the existing diff editor and its draft (original) model, so the draft pane is untouched;
+   only the version (modified) pane is replaced. */
+function ctsyncDisposeDiffEditor(diffEd) {
+  if (!diffEd) { return; }
+  var models = diffEd.getModel();
+  diffEd.dispose();
+  if (!models) { return; }
+  models.original.dispose();
+  models.modified.dispose();
+}
+function ctsyncSwapDiffModified(diffEd, content, language) {
+  var previous = diffEd.getModel();
+  var modified = monaco.editor.createModel(content, language);
+  diffEd.setModel({ original: previous.original, modified: modified });
+  previous.modified.dispose();
+}
+
 /* ---- Monaco web workers from same-origin URLs (CSP) ----
    The bundled Monaco builds each worker from a blob: URL (a Blob wrapper that importScripts the real
    worker file), which Jenkins' enforced Content-Security-Policy refuses: worker-src falls back to

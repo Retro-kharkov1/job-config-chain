@@ -771,7 +771,7 @@ function attachOverrideChangeListener() {
 
 function switchToEditMode() {
   if (editMode) { return; }
-  if (diffEditor) { diffEditor.dispose(); diffEditor = null; }
+  if (diffEditor) { ctsyncDisposeDiffEditor(diffEditor); diffEditor = null; }
   overrideEditor = monaco.editor.create(document.getElementById('overrideEditor'), {
     value: lastEditContent, language: languageForType(currentContentType), automaticLayout: true
   });
@@ -802,14 +802,28 @@ function selectHistoryRow(version) {
 
 function enterCompareMode(version, versionContent) {
   clearTimeout(debounceHandle);
+  // Already comparing: only the version pane changes; the diff editor and draft pane stay (BUG-51).
+  if (diffEditor) {
+    ctsyncSwapDiffModified(diffEditor, versionContent, languageForType(currentContentType));
+  } else {
+    openCompareEditor(versionContent);
+  }
+  editMode = false;
+  selectedCompareVersion = version;
+  lastComparedVersionContent = versionContent;
+  highlightSelectedHistoryRow(version);
+  document.getElementById('modeEditBtn').classList.remove('jenkins-button--primary');
+  document.getElementById('compareBannerText').textContent =
+      __seed.jsComparing.replace('{0}', String(version));
+  ctsyncSetHidden(document.getElementById('compareBanner'), false);
+}
+
+// First entry into compare mode from edit mode: replaces the override editor with a diff editor.
+function openCompareEditor(versionContent) {
   if (overrideEditor) {
     lastEditContent = overrideEditor.getValue();
     overrideEditor.dispose();
     overrideEditor = null;
-  }
-  if (diffEditor) {
-    diffEditor.dispose();
-    diffEditor = null;
   }
   var draftModel = monaco.editor.createModel(lastEditContent, languageForType(currentContentType));
   var versionModel = monaco.editor.createModel(versionContent, languageForType(currentContentType));
@@ -819,14 +833,6 @@ function enterCompareMode(version, versionContent) {
     renderSideBySide: true
   });
   diffEditor.setModel({ original: draftModel, modified: versionModel });
-  editMode = false;
-  selectedCompareVersion = version;
-  lastComparedVersionContent = versionContent;
-  highlightSelectedHistoryRow(version);
-  document.getElementById('modeEditBtn').classList.remove('jenkins-button--primary');
-  document.getElementById('compareBannerText').textContent =
-      __seed.jsComparing.replace('{0}', String(version));
-  ctsyncSetHidden(document.getElementById('compareBanner'), false);
 }
 
 function loadComparedIntoEditor() {
@@ -1164,7 +1170,7 @@ function reloadEditorStateFromActivatedVersion(r) {
   lastEditContent = r.activatedContent != null ? r.activatedContent : '{}';
 
   clearTimeout(debounceHandle);
-  if (diffEditor) { diffEditor.dispose(); diffEditor = null; }
+  if (diffEditor) { ctsyncDisposeDiffEditor(diffEditor); diffEditor = null; }
   if (editMode && overrideEditor) { overrideEditor.dispose(); overrideEditor = null; }
   editMode = false;
   switchToEditMode();
