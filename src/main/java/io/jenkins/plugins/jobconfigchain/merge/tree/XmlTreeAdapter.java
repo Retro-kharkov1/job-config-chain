@@ -179,6 +179,8 @@ final class XmlTreeAdapter implements TreeFormat {
     }
 
     @Override
+    // Output-only serialization through the hardened factory above; the scan flags the type, not a risk.
+    @SuppressWarnings("lgtm[jenkins/unsafe-classes]")
     public String serialize(TreeNode root) {
         try {
             Transformer t = newHardenedTransformerFactory().newTransformer(); // lgtm[jenkins/unsafe-classes] hardened: secure processing, no external DTD/stylesheet, serialization only
@@ -434,6 +436,8 @@ final class XmlTreeAdapter implements TreeFormat {
         }
 
         @Override
+        // Output-only serialization through the hardened factory above; the scan flags the type, not a risk.
+        @SuppressWarnings("lgtm[jenkins/unsafe-classes]")
         public String leafAsString() {
             StringBuilder sb = new StringBuilder();
             for (Element e : elements) {

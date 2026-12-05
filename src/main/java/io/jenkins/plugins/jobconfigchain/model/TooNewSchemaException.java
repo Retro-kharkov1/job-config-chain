@@ -19,8 +19,7 @@ public class TooNewSchemaException extends RuntimeException {
     private static final long serialVersionUID = 1L;
 
     private final String className;
-    // The storage key is a Config Set file identifier (for example "<projectKey>--common"), not a secret.
-    @SuppressWarnings("lgtm[jenkins/plaintext-storage]")
+    @SuppressWarnings("lgtm[jenkins/plaintext-storage]") // Config Set file-name stem (e.g. "<projectKey>--common"), not a secret
     private final String storageKey;
     private final int foundVersion;
     private final int maxVersion;
