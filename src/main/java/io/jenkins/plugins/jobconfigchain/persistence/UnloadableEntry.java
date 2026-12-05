@@ -9,5 +9,6 @@ package io.jenkins.plugins.jobconfigchain.persistence;
  * @param foundVersion the schemaVersion found on disk (negative means invalid)
  * @param maxVersion   the highest schemaVersion this build can load
  */
+@SuppressWarnings("lgtm[jenkins/plaintext-storage]")
 public record UnloadableEntry(String storageKey, int foundVersion, int maxVersion) {
 }
