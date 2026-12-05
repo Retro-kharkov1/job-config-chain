@@ -1,6 +1,7 @@
 package io.jenkins.plugins.jobconfigchain.merge.tree;
 
 import io.jenkins.plugins.jobconfigchain.model.ContentType;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 import java.util.Map;
@@ -10,6 +11,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.fail;
 
+@Tag("current")
 public class XmlTreeAdapterTest {
 
     private static final TreeFormat XML = TreeFormats.forType(ContentType.XML);

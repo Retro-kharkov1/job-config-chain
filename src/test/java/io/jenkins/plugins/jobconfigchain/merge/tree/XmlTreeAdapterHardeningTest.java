@@ -1,6 +1,7 @@
 package io.jenkins.plugins.jobconfigchain.merge.tree;
 
 import io.jenkins.plugins.jobconfigchain.model.ContentType;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.w3c.dom.Document;
@@ -35,6 +36,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * serializer is hardened, its output is byte-identical to what the plain factory produced, the parser
  * still rejects any DOCTYPE, and an external DTD cannot be reached through the hardened factory.
  */
+@Tag("current")
 public class XmlTreeAdapterHardeningTest {
 
     private static final TreeFormat XML = TreeFormats.forType(ContentType.XML);
